@@ -430,6 +430,12 @@ service cloud.firestore {
         && request.resource.data.company_id is string
         && isMember(request.resource.data.company_id)
         && role(request.resource.data.company_id) == 'admin'
+        && request.resource.data.status == 'pending'
+        && request.resource.data.plan_id is string
+        && request.resource.data.plan_id.size() > 0
+        && request.resource.data.plan_name is string
+        && request.resource.data.price is number
+        && request.resource.data.price >= 0
       );
       allow update: if (
         collectionName == 'planRequests'
