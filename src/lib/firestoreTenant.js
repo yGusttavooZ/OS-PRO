@@ -1,7 +1,7 @@
 import {
   collection, doc, getDoc, runTransaction, serverTimestamp, setDoc, updateDoc,
 } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 const DEFAULT_WARRANTY = "A garantia cobre exclusivamente os serviços executados e as peças substituídas nesta ordem de serviço, pelo prazo indicado acima, contado da data de entrega do equipamento. Não estão cobertos danos por mau uso, quedas, oxidação, sobrecarga elétrica, violação por terceiros, vírus e arquivos pessoais. Os dados armazenados no equipamento são de responsabilidade do cliente, sendo recomendado backup prévio. Equipamentos não retirados em até 90 dias após a comunicação de conclusão poderão ser considerados abandonados, conforme o artigo 1.275 do Código Civil.";
 
 const emailKey = (email = "") => email.trim().toLowerCase();
@@ -113,9 +113,13 @@ export async function acceptCompanyInvite({ user, invite }) {
 
 export async function createCompanyForUser({ user, form }) {
   if (!user?.uid) throw new Error("Faça login novamente para continuar.");
-  if (!user.emailVerified) throw new Error("Confirme seu e-mail antes de cadastrar a empresa.");
+  const currentUser = auth.currentUser;
+  if (!currentUser || currentUser.uid !== user.uid) {
+    throw new Error("Sua sessão expirou. Entre novamente para continuar.");
+  }
+  if (!currentUser.emailVerified) throw new Error("Confirme seu e-mail antes de cadastrar a empresa.");
 
-  const token = await user.getIdToken();
+  const token = await currentUser.getIdToken();
   const response = await fetch("/api/onboarding/create-company", {
     method: "POST",
     headers: {
@@ -129,7 +133,8 @@ export async function createCompanyForUser({ user, form }) {
       email: form?.email || user.email || "",
       city: form?.city || "",
       state: form?.state || "",
-      tech_responsible: form?.tech_responsible || user.displayName || "",
+      tech_responsible: form?.tech_responsible || user.full_name || "",
+      full_name: user.full_name || "",
     }),
   });
   const result = await response.json().catch(() => ({}));
