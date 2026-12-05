@@ -28,6 +28,7 @@ import Equipamentos from '@/pages/Equipamentos';
 import Financeiro from '@/pages/Financeiro';
 import Configuracoes from '@/pages/Configuracoes';
 import Plataforma from '@/pages/Plataforma';
+import PlanSettings from '@/components/settings/PlanSettings';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
