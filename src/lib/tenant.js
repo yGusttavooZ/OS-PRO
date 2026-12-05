@@ -4,7 +4,6 @@ import {
   updateDoc, where,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
-import { buildSubscriptionEvent } from "@/lib/subscriptions";
 import { onAuthStateChanged } from "firebase/auth";
 
 export const ORDER_STATUSES = [
@@ -223,157 +222,13 @@ export async function updateRecord(entityName, id, payload) {
 
 /** Confirma a contratação e ativa a assinatura junto com a conclusão da solicitação. */
 
-/** Salva alterações administrativas e registra o evento no mesmo commit Firestore. */
-export async function saveCompanySubscriptionAccount({ companyId, accountId, payload }) {
-  if (!companyId || !payload) throw new Error("Empresa ou dados da assinatura não informados.");
-  const accountRef = doc(db, "companyAccounts", accountId || companyId);
-  const eventRef = doc(collection(db, "subscriptionEvents"));
-  const now = new Date();
-
-  await runTransaction(db, async (transaction) => {
-    const accountSnap = await transaction.get(accountRef);
-    const previous = accountSnap.exists() ? accountSnap.data() : {};
-    const nextStatus = payload.status || previous.status || "trial";
-    const changed = !accountSnap.exists()
-      || previous.status !== nextStatus
-      || previous.plan_id !== (payload.plan_id || "")
-      || previous.plan_name !== (payload.plan_name || "")
-      || Number(previous.price || 0) !== Number(payload.price || 0)
-      || previous.trial_ends_at !== (payload.trial_ends_at || "")
-      || previous.current_period_end !== (payload.current_period_end || "");
-
-    transaction.set(accountRef, {
-      ...payload,
-      company_id: companyId,
-      updated_at: serverTimestamp(),
-      ...(accountSnap.exists() ? {} : { created_at: serverTimestamp() }),
-    }, { merge: true });
-
-    if (changed) {
-      const event = buildSubscriptionEvent({
-        type: accountSnap.exists() ? "admin_update" : "admin_created",
-        status: nextStatus,
-        description: accountSnap.exists()
-          ? "Assinatura atualizada manualmente pelo painel administrativo."
-          : "Cadastro de assinatura criado manualmente pelo painel administrativo.",
-        source: "platform_admin",
-        actorUid: auth.currentUser?.uid || null,
-        occurredAt: now.toISOString(),
-        metadata: {
-          previous_status: previous.status || "not_created",
-          previous_plan_id: previous.plan_id || null,
-          previous_plan_name: previous.plan_name || null,
-          new_plan_id: payload.plan_id || null,
-          plan_name: payload.plan_name || previous.plan_name || "",
-          previous_amount: Number(previous.price) || 0,
-          amount: Number(payload.price) || 0,
-          previous_trial_ends_at: previous.trial_ends_at || null,
-          trial_ends_at: payload.trial_ends_at || null,
-          previous_period_end: previous.current_period_end || null,
-          current_period_end: payload.current_period_end || null,
-          payment_provider: null,
-          payment_confirmed_by_provider: false,
-        },
-      });
-      transaction.set(eventRef, {
-        ...event,
-        company_id: companyId,
-        company_name: payload.company_name || previous.company_name || "",
-        created_date: now.toISOString(),
-        created_at: serverTimestamp(),
-      });
-    }
-  });
-
-  invalidateTenantCache("CompanyAccount", "SubscriptionEvent");
+/** Alterações de assinatura devem ocorrer apenas em operações confiáveis no servidor. */
+export async function saveCompanySubscriptionAccount() {
+  throw new Error("A alteração de assinaturas pelo navegador foi desativada por segurança.");
 }
 
-export async function activatePlanRequest(request) {
-  if (!request?.id || !request?.company_id || !request?.plan_id) {
-    throw new Error("A solicitação não contém empresa ou plano válido.");
-  }
-
-  const requestRef = doc(db, "planRequests", request.id);
-  const planRef = doc(db, "plans", request.plan_id);
-  const accountRef = doc(db, "companyAccounts", request.company_id);
-  const eventRef = doc(collection(db, "subscriptionEvents"));
-  const now = new Date();
-  const periodEnd = new Date(now);
-  periodEnd.setMonth(periodEnd.getMonth() + 1);
-
-  await runTransaction(db, async (transaction) => {
-    const [requestSnap, planSnap, accountSnap] = await Promise.all([
-      transaction.get(requestRef),
-      transaction.get(planRef),
-      transaction.get(accountRef),
-    ]);
-
-    if (!requestSnap.exists()) throw new Error("Solicitação não encontrada.");
-    if (!planSnap.exists()) throw new Error("O plano solicitado não existe mais.");
-    const plan = planSnap.data();
-    if (plan.active === false) throw new Error("Este plano está inativo e não pode ser ativado.");
-    const currentRequest = requestSnap.data();
-    if (currentRequest.company_id !== request.company_id || currentRequest.plan_id !== request.plan_id) {
-      throw new Error("Os dados da solicitação foram alterados. Atualize a página.");
-    }
-    if (["canceled"].includes(currentRequest.status)) {
-      throw new Error("Uma solicitação cancelada não pode ativar uma assinatura.");
-    }
-
-    const previousAccount = accountSnap.exists() ? accountSnap.data() : {};
-    const event = buildSubscriptionEvent({
-      type: "admin_activation",
-      status: "active",
-      description: "Assinatura ativada manualmente pelo painel administrativo.",
-      source: "platform_admin",
-      actorUid: auth.currentUser?.uid || null,
-      occurredAt: now.toISOString(),
-      metadata: {
-        request_id: request.id,
-        previous_status: previousAccount.status || "not_created",
-        previous_plan_id: previousAccount.plan_id || null,
-        new_plan_id: planSnap.id,
-        plan_name: plan.name || currentRequest.plan_name || "",
-        amount: Number(plan.price_monthly) || 0,
-        payment_provider: null,
-        payment_confirmed_by_provider: false,
-      },
-    });
-
-    transaction.set(accountRef, {
-      company_id: request.company_id,
-      company_name: currentRequest.company_name || request.company_name || "",
-      status: "active",
-      plan_id: planSnap.id,
-      plan_name: plan.name || currentRequest.plan_name || "",
-      price: Number(plan.price_monthly) || 0,
-      max_users: Number(plan.max_users) || 0,
-      max_orders_month: Number(plan.max_orders_month) || 0,
-      // Migração segura: a empresa atual possui somente o administrador inicial.
-      reserved_users: Number.isInteger(accountSnap.data()?.reserved_users)
-        ? accountSnap.data().reserved_users : 1,
-      trial_ends_at: "",
-      current_period_end: periodEnd.toISOString(),
-      updated_at: serverTimestamp(),
-      ...(accountSnap.exists() ? {} : { created_at: serverTimestamp() }),
-    }, { merge: true });
-
-    transaction.set(eventRef, {
-      ...event,
-      company_id: request.company_id,
-      company_name: currentRequest.company_name || request.company_name || "",
-      created_date: now.toISOString(),
-      created_at: serverTimestamp(),
-    });
-
-    transaction.update(requestRef, {
-      status: "done",
-      updated_date: now.toISOString(),
-      updated_at: serverTimestamp(),
-    });
-  });
-
-  invalidateTenantCache("CompanyAccount", "PlanRequest", "SubscriptionEvent");
+export async function activatePlanRequest() {
+  throw new Error("Uma solicitação não ativa um plano. A ativação depende de validação no servidor.");
 }
 
 export async function deleteRecord(entityName, id) {
