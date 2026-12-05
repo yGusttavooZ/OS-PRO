@@ -51,7 +51,7 @@ export default async function handler(req, res) {
         throw new Error("Esta conta já possui um vínculo de empresa ativo.");
       }
 
-      const fullName = clean(profileSnap.data()?.full_name || decoded.name || "", 120);
+      const fullName = clean(body.full_name || profileSnap.data()?.full_name || decoded.name || "", 120);
       const company = {
         name,
         legal_name: name,
