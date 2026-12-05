@@ -57,7 +57,7 @@ service cloud.firestore {
     function companyHasAccess(companyId) {
       return exists(accountPath(companyId))
         && (
-          get(accountPath(companyId)).data.status == 'active'
+          get(accountPath(companyId)).data.status in ['active', 'awaiting_payment', 'past_due', 'canceled']
           || (get(accountPath(companyId)).data.status == 'trial'
             && get(accountPath(companyId)).data.trial_ends_at_timestamp is timestamp
             && get(accountPath(companyId)).data.trial_ends_at_timestamp > request.time)
