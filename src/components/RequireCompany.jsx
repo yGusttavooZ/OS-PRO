@@ -38,7 +38,7 @@ export function AccessRevoked() {
   );
 }
 
-export function TrialExpiredNotice() {
+export function TrialExpiredNotice({ canManage = false }) {
   const { logout } = useAuth();
   return (
     <div className="min-h-screen grid place-items-center bg-background px-4">
@@ -50,9 +50,13 @@ export function TrialExpiredNotice() {
         <p className="mt-2 text-sm text-muted-foreground">
           Para continuar usando os recursos do OS PRO, consulte os planos e envie uma solicitação de contratação. Seus dados continuam salvos.
         </p>
-        <Link to="/assinatura" className="mt-6 inline-flex w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90">
-          Ver planos e solicitar contratação
-        </Link>
+        {canManage ? (
+          <Link to="/assinatura" className="mt-6 inline-flex w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90">
+            Ver planos e solicitar contratação
+          </Link>
+        ) : (
+          <p className="mt-5 text-xs text-muted-foreground">Peça ao administrador da empresa para consultar os planos e solicitar a contratação.</p>
+        )}
         <button onClick={() => logout(true)} className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground">
           <LogOut className="w-4 h-4" /> Sair da conta
         </button>
@@ -77,7 +81,7 @@ export default function RequireCompany({ children, allowExpired = false }) {
     && trialEnd instanceof Date
     && !Number.isNaN(trialEnd.getTime())
     && trialEnd.getTime() <= Date.now();
-  if (trialExpired && !allowExpired) return <TrialExpiredNotice />;
+  if (trialExpired && !allowExpired) return <TrialExpiredNotice canManage={membership?.role === "admin"} />;
   if (!membership) return <AccessRevoked />;
 
   return children;
