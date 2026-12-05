@@ -64,6 +64,7 @@ const AuthenticatedApp = () => {
         <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
           <Route path="/onboarding" element={<Onboarding />} />
           <Route path="/plataforma" element={<PlatformGuard><Plataforma /></PlatformGuard>} />
+          <Route path="/assinatura" element={<RequireCompany allowExpired><Layout /></RequireCompany>}><Route index element={<PlanSettings />} /></Route>
           <Route path="/ordens/:id/imprimir" element={<RequireCompany><RequireRole allowedRoles={["admin", "attendant"]}><OrdemImprimir /></RequireRole></RequireCompany>} />
           <Route element={<RequireCompany><Layout /></RequireCompany>}>
             <Route path="/" element={<Dashboard />} />
