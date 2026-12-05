@@ -24,6 +24,18 @@ service cloud.firestore {
         ? get(memberPath(companyId, request.auth.uid)).data.role
         : '';
     }
+    function accountPath(companyId) {
+      return /databases/$(database)/documents/companyAccounts/$(companyId);
+    }
+    function companyHasAccess(companyId) {
+      return exists(accountPath(companyId))
+        && (
+          get(accountPath(companyId)).data.status in ['active', 'awaiting_payment', 'past_due', 'canceled']
+          || (get(accountPath(companyId)).data.status == 'trial'
+            && get(accountPath(companyId)).data.trial_ends_at_timestamp is timestamp
+            && get(accountPath(companyId)).data.trial_ends_at_timestamp > request.time)
+        );
+    }
     function isAdmin(companyId) {
       return role(companyId) == 'admin' && companyHasAccess(companyId);
     }
@@ -50,18 +62,6 @@ service cloud.firestore {
     function platformAdmin() {
       return signedIn()
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.platform_role == 'platform_admin';
-    }
-    function accountPath(companyId) {
-      return /databases/$(database)/documents/companyAccounts/$(companyId);
-    }
-    function companyHasAccess(companyId) {
-      return exists(accountPath(companyId))
-        && (
-          get(accountPath(companyId)).data.status in ['active', 'awaiting_payment', 'past_due', 'canceled']
-          || (get(accountPath(companyId)).data.status == 'trial'
-            && get(accountPath(companyId)).data.trial_ends_at_timestamp is timestamp
-            && get(accountPath(companyId)).data.trial_ends_at_timestamp > request.time)
-        );
     }
     function membershipPath(memberId) {
       return /databases/$(database)/documents/memberships/$(memberId);
