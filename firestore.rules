@@ -161,10 +161,7 @@ service cloud.firestore {
 
     match /companies/{companyId} {
       allow read: if isMember(companyId) || platformAdmin() || hasPendingInvite(companyId);
-      allow create: if signedIn()
-        && request.resource.data.owner_uid == request.auth.uid
-        && existsAfter(memberPath(companyId, request.auth.uid))
-        && getAfter(memberPath(companyId, request.auth.uid)).data.role == 'admin';
+      allow create: if false;
       allow update: if isAdmin(companyId)
         && request.resource.data.owner_uid == resource.data.owner_uid
         && request.resource.data.company_id == resource.data.company_id;
