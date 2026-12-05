@@ -5,7 +5,6 @@ import {
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import BrandMark from "@/components/BrandMark";
-import CompanyAccountDialog from "@/components/platform/CompanyAccountDialog";
 import PlanDialog from "@/components/platform/PlanDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +13,7 @@ import { base44 } from "@/api/base44Client";
 import { useTenant } from "@/lib/TenantContext";
 import { useAuth } from "@/lib/AuthContext";
 import { auth } from "@/lib/firebase";
-import { activatePlanRequest, paged } from "@/lib/tenant";
+import { paged } from "@/lib/tenant";
 import { brl, dateTime, shortDate } from "@/lib/format";
 import { SUBSCRIPTION_STATUS_LABELS } from "@/lib/subscriptions";
 
@@ -68,7 +67,6 @@ export default function Plataforma() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [requestActionError, setRequestActionError] = useState("");
-  const [accountDialog, setAccountDialog] = useState({ open: false, company: null, account: null });
   const [planDialog, setPlanDialog] = useState({ open: false, plan: null });
   const [deleteDialog, setDeleteDialog] = useState(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
@@ -207,11 +205,7 @@ export default function Plataforma() {
   const setRequestStatus = async (request, status) => {
     setRequestActionError("");
     try {
-      if (status === "done") {
-        await activatePlanRequest(request);
-      } else {
-        await base44.entities.PlanRequest.update(request.id, { status });
-      }
+      await base44.entities.PlanRequest.update(request.id, { status });
       await load();
     } catch (error) {
       setRequestActionError(error?.message || "Não foi possível atualizar a solicitação.");
@@ -375,14 +369,6 @@ export default function Plataforma() {
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="gap-1.5"
-                                onClick={() => setAccountDialog({ open: true, company: item, account })}
-                              >
-                                <Pencil className="w-3.5 h-3.5" /> Gerenciar
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
                                 className="gap-1.5 text-destructive hover:text-destructive"
                                 onClick={() => {
                                   setDeleteConfirmation("");
@@ -515,7 +501,7 @@ export default function Plataforma() {
                     <p className="mt-0.5 text-xs text-muted-foreground">Acompanhe os pedidos comerciais e os registros administrativos de ativação.</p>
                   </div>
                 </div>
-                <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800">Esta ação apenas registra uma ativação manual no OS PRO. Ela não consulta o Mercado Pago nem confirma o recebimento de pagamento.</p>
+                <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800">Aqui você acompanha e conclui o atendimento das solicitações. Marcar uma solicitação como concluída não ativa um plano nem confirma pagamento.</p>
                 {requestActionError && (
                   <p role="alert" className="mb-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
                     {requestActionError}
@@ -547,7 +533,7 @@ export default function Plataforma() {
                               <Button size="sm" variant="outline" onClick={() => setRequestStatus(request, "contacted")}>Marcar contato</Button>
                             )}
                             <Button size="sm" onClick={() => setRequestStatus(request, "done")}>
-                              {request.status === "done" ? "Registrar ativação administrativa" : "Registrar ativação administrativa"}
+                              Concluir atendimento
                             </Button>
                           </div>
                         )}
@@ -613,14 +599,6 @@ export default function Plataforma() {
         )}
       </main>
 
-      <CompanyAccountDialog
-        open={accountDialog.open}
-        onOpenChange={(open) => setAccountDialog((prev) => ({ ...prev, open }))}
-        company={accountDialog.company}
-        account={accountDialog.account}
-        plans={plans}
-        onSaved={load}
-      />
       <AlertDialog
         open={Boolean(deleteDialog)}
         onOpenChange={(open) => {
