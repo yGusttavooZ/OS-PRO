@@ -8,12 +8,13 @@ const batchLimit = 450;
 let batch = adminDb.batch();
 let queued = 0;
 let migrated = 0;
-let skipped = 0;
+let alreadyMigrated = 0;
+let invalid = 0;
 
 for (const snapshot of accounts.docs) {
   const data = snapshot.data();
   if (data.trial_ends_at_timestamp?.toDate) {
-    skipped += 1;
+    alreadyMigrated += 1;
     continue;
   }
 
@@ -23,7 +24,7 @@ for (const snapshot of accounts.docs) {
     : new Date(legacyValue || "");
   if (!(endDate instanceof Date) || Number.isNaN(endDate.getTime())) {
     console.warn(`Ignorado: ${snapshot.id} não possui uma data de teste válida.`);
-    skipped += 1;
+    invalid += 1;
     continue;
   }
 
@@ -53,5 +54,11 @@ console.log(JSON.stringify({
   mode: apply ? "apply" : "dry-run",
   trialAccountsFound: accounts.size,
   timestampsPreparedOrWritten: migrated,
-  skipped,
+  alreadyMigrated,
+  invalid,
 }, null, 2));
+
+if (invalid > 0) {
+  console.error(`${invalid} conta(s) de teste possuem vencimento inválido. Corrija esses registros antes de publicar as regras.`);
+  process.exitCode = 1;
+}
