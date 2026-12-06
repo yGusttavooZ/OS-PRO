@@ -1,9 +1,7 @@
 import {
   collection, doc, getDoc, runTransaction, serverTimestamp, setDoc, updateDoc,
 } from "firebase/firestore";
-import { db } from "@/lib/firebase";
-const DEFAULT_WARRANTY = "A garantia cobre exclusivamente os serviços executados e as peças substituídas nesta ordem de serviço, pelo prazo indicado acima, contado da data de entrega do equipamento. Não estão cobertos danos por mau uso, quedas, oxidação, sobrecarga elétrica, violação por terceiros, vírus e arquivos pessoais. Os dados armazenados no equipamento são de responsabilidade do cliente, sendo recomendado backup prévio. Equipamentos não retirados em até 90 dias após a comunicação de conclusão poderão ser considerados abandonados, conforme o artigo 1.275 do Código Civil.";
-
+import { auth, db } from "@/lib/firebase";
 const emailKey = (email = "") => email.trim().toLowerCase();
 
 export async function loadTenantProfile(user) {
@@ -113,58 +111,33 @@ export async function acceptCompanyInvite({ user, invite }) {
 
 export async function createCompanyForUser({ user, form }) {
   if (!user?.uid) throw new Error("Faça login novamente para continuar.");
-  const companyRef = doc(collection(db, "companies"));
-  const memberRef = doc(db, "companies", companyRef.id, "members", user.uid);
-  const accountRef = doc(db, "companyAccounts", companyRef.id);
-  const counterRef = doc(db, "companies", companyRef.id, "counters", "doc");
-  const userRef = doc(db, "users", user.uid);
-  const companyName = form.name.trim();
-  const trialEnd = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
-  const membershipCreatedDate = new Date().toISOString();
+  const currentUser = auth.currentUser;
+  if (!currentUser || currentUser.uid !== user.uid) {
+    throw new Error("Sua sessão expirou. Entre novamente para continuar.");
+  }
+  if (!currentUser.emailVerified) throw new Error("Confirme seu e-mail antes de cadastrar a empresa.");
 
-  const company = {
-    name: companyName, legal_name: companyName, trade_name: companyName,
-    document: form.document || "", phone: form.phone || "", whatsapp: form.phone || "",
-    email: form.email || user.email || "", city: form.city || "",
-    state: form.state ? form.state.toUpperCase() : "",
-    tech_responsible: form.tech_responsible || user.full_name || "",
-    owner_uid: user.uid, owner_email: user.email || "", company_id: companyRef.id,
-    warranty_terms: DEFAULT_WARRANTY, warranty_days: 90, doc_start_number: 1,
-    plan: "initial", created_at: serverTimestamp(), updated_at: serverTimestamp(),
-  };
-
-  await runTransaction(db, async (transaction) => {
-    const existing = await transaction.get(userRef);
-    if (existing.exists() && existing.data().company_id) {
-      throw new Error("Esta conta já está vinculada a uma empresa.");
-    }
-    transaction.set(companyRef, company);
-    transaction.set(memberRef, {
-      uid: user.uid, email: user.email || "", name: user.full_name || user.email || "",
-      role: "admin", status: "active", created_at: serverTimestamp(),
-    });
-    transaction.set(doc(db, "memberships", user.uid), {
-      uid: user.uid, user_id: user.uid, user_email: emailKey(user.email),
-      user_name: user.full_name || user.email || "", company_id: companyRef.id,
-      company_name: companyName, role: "admin", status: "active",
-      created_date: membershipCreatedDate, created_at: serverTimestamp(),
-    });
-    transaction.set(accountRef, {
-      company_id: companyRef.id, company_name: companyName, status: "trial",
-      plan_id: "", plan_name: "Período de teste", price: 0,
-      trial_ends_at: trialEnd, contact_email: user.email || "",
-      reserved_users: 1,
-      created_at: serverTimestamp(),
-    });
-    transaction.set(counterRef, { key: "doc", value: 1, updated_at: serverTimestamp() });
-    transaction.set(userRef, {
-      uid: user.uid, email: user.email || "", full_name: user.full_name || "",
-      company_id: companyRef.id, company_name: companyName, company_role: "admin",
-      created_at: serverTimestamp(), updated_at: serverTimestamp(),
-    }, { merge: true });
+  const token = await currentUser.getIdToken();
+  const response = await fetch("/api/onboarding/create-company", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      name: String(form?.name || "").trim(),
+      document: form?.document || "",
+      phone: form?.phone || "",
+      email: form?.email || user.email || "",
+      city: form?.city || "",
+      state: form?.state || "",
+      tech_responsible: form?.tech_responsible || user.full_name || "",
+      full_name: user.full_name || "",
+    }),
   });
-
-  return { id: companyRef.id, ...company };
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "Não foi possível cadastrar a empresa.");
+  return { id: result.companyId, name: String(form?.name || "").trim() };
 }
 
 export async function updateCompany(companyId, fields) {
