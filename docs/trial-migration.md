@@ -17,6 +17,6 @@ As empresas existentes devem receber o novo campo com o mesmo instante já armaz
 5. Confirme no Firestore que todas as contas com `status: "trial"` possuem `trial_ends_at_timestamp`.
 6. Somente então publique as regras do Firestore e a versão da aplicação que bloqueia testes vencidos.
 
-O script não altera o status, o plano, o preço, os dados das empresas nem o valor de `trial_ends_at`. Ele apenas acrescenta o Timestamp equivalente.
+O script não altera o status, o plano, o preço, os dados das empresas nem o valor de `trial_ends_at`. Ele apenas acrescenta o Timestamp equivalente. Contas sem uma data válida são informadas e fazem o script encerrar com erro, impedindo que uma prévia incompleta seja tratada como aprovação.
 
 **Importante:** a migração não foi executada por esta alteração de código. Não publique as novas regras antes de concluí-la e verificar os registros, pois contas antigas sem o campo Timestamp perderão o acesso operacional.
