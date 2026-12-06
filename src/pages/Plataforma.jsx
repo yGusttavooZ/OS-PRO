@@ -473,12 +473,12 @@ export default function Plataforma() {
                             {event.metadata?.previous_amount != null ? ` · ${brl(event.metadata.previous_amount)}` : ""}
                             {event.metadata?.previous_plan_name ? ` · ${event.metadata.previous_plan_name}` : ""}
                           </p>
+                        )}
                         {(event.metadata?.trial_ends_at || event.metadata?.previous_trial_ends_at || event.metadata?.current_period_end || event.metadata?.previous_period_end) && (
                           <p className="text-[11px] text-muted-foreground">
                             Período: {event.metadata?.previous_period_end ? `antes ${shortDate(event.metadata.previous_period_end)}` : event.metadata?.previous_trial_ends_at ? `teste anterior ${shortDate(event.metadata.previous_trial_ends_at)}` : "—"}
                             {event.metadata?.current_period_end ? ` · agora ${shortDate(event.metadata.current_period_end)}` : event.metadata?.trial_ends_at ? ` · teste até ${shortDate(event.metadata.trial_ends_at)}` : ""}
                           </p>
-                        )}
                         )}
 
                       </div>
