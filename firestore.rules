@@ -512,6 +512,7 @@ service cloud.firestore {
       allow list: if platformAdmin();
       allow get: if platformAdmin();
       allow get, list: if resource.data.get('company_id', '') is string
+        && resource.data.get('company_id', '') != ''
         && isAdmin(resource.data.get('company_id', ''));
       allow create: if platformAdmin()
         && request.resource.data.company_id is string
