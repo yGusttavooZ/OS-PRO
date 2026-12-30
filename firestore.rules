@@ -507,10 +507,12 @@ service cloud.firestore {
     }
 
     match /subscriptionEvents/{eventId} {
-      allow read: if platformAdmin()
-        || (resource.data.company_id is string
-          && isMember(resource.data.company_id)
-          && isAdmin(resource.data.company_id));
+      // Platform queries are global; tenant queries must be scoped by company_id.
+      // Separate list/get rules so a global query never depends on per-event fields.
+      allow list: if platformAdmin();
+      allow get: if platformAdmin();
+      allow get, list: if resource.data.get('company_id', '') is string
+        && isAdmin(resource.data.get('company_id', ''));
       allow create: if platformAdmin()
         && request.resource.data.company_id is string
         && request.resource.data.type is string
