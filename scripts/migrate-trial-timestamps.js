@@ -11,6 +11,20 @@ let migrated = 0;
 let alreadyMigrated = 0;
 let invalid = 0;
 
+// Preflight the entire dataset before any write, including the first full batch.
+const invalidAccounts = accounts.docs.filter((snapshot) => {
+  const data = snapshot.data();
+  if (data.trial_ends_at_timestamp?.toDate) return false;
+  const value = data.trial_ends_at;
+  const date = value?.toDate ? value.toDate() : new Date(value || "");
+  return Number.isNaN(date.getTime());
+});
+if (apply && invalidAccounts.length) {
+  console.error("Migração bloqueada antes de qualquer gravação: contas com vencimento inválido.");
+  for (const snapshot of invalidAccounts) console.error(snapshot.id);
+  process.exit(1);
+}
+
 for (const snapshot of accounts.docs) {
   const data = snapshot.data();
   if (data.trial_ends_at_timestamp?.toDate) {
