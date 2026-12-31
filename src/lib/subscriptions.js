@@ -44,13 +44,16 @@ export function normalizeSubscriptionStatus(status) {
     cancelled: SUBSCRIPTION_STATUSES.CANCELED,
   };
 
-  if (SUBSCRIPTION_STATUS_VALUES.includes(value)) return value;
+  if (/** @type {string[]} */ (SUBSCRIPTION_STATUS_VALUES).includes(value)) return value;
   return aliases[value] || value || "unknown";
 }
 
 /**
  * Formato padronizado para eventos do histórico de assinatura.
  * A persistência é feita pelas funções transacionais de tenant.js.
+ * @param {{ type?: string, status?: string, description?: string,
+ *   source?: string, actorUid?: string | null, occurredAt?: string,
+ *   metadata?: Record<string, unknown> }} [input]
  */
 export function buildSubscriptionEvent({
   type,

@@ -2,17 +2,17 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, Users, MonitorSmartphone, FileText, Wallet,
-  Settings, ShieldCheck, Menu, LogOut, ChevronDown, Bell, Plus,
+  Settings, ShieldCheck, Menu, LogOut, ChevronDown, Bell,
 } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { useTenant } from "@/lib/TenantContext";
 import { cn } from "@/lib/utils";
+import { effectiveMaxUsers } from "@/lib/accountAccess";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { Button } from "@/components/ui/button";
 import BrandMark from "@/components/BrandMark";
 
 const NAV = [
@@ -108,6 +108,7 @@ export default function Layout() {
     ? (account?.plan_name || (account?.status === "trial" ? "Período de teste" : "Sem plano ativo"))
     : "Acesso de equipe";
   const current = NAV.find((item) => item.to === location.pathname)?.label || "OS PRO";
+  const maxUsers = effectiveMaxUsers(account);
 
   return (
     <div className="min-h-screen bg-background">
@@ -126,17 +127,17 @@ export default function Layout() {
                 <p className="text-[9px] font-medium uppercase tracking-[0.12em] text-white/40">Plano contratado</p>
                 <p className="mt-0.5 truncate font-heading text-[15px] font-bold text-white">{planLabel}</p>
               </div>
-              {role === "admin" && account?.max_users != null && (
+              {role === "admin" && maxUsers > 0 && (
                 <span className="shrink-0 text-[10px] tabular-nums text-white/50">
-                  {account?.reserved_users ?? 0} / {account.max_users} usuários
+                  {account?.reserved_users ?? 0} / {maxUsers} usuários
                 </span>
               )}
             </div>
-            {role === "admin" && account?.max_users > 0 && (
+            {role === "admin" && maxUsers > 0 && (
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-300 transition-all"
-                  style={{ width: `${Math.min(100, ((account?.reserved_users || 0) / account.max_users) * 100)}%` }}
+                  style={{ width: `${Math.min(100, ((account?.reserved_users || 0) / maxUsers) * 100)}%` }}
                 />
               </div>
             )}

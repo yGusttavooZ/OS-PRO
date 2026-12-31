@@ -1,5 +1,5 @@
 import React from "react";
-import { Check, ShieldCheck, Sparkles, ArrowUpRight } from "lucide-react";
+import { Check, ShieldCheck, Sparkles } from "lucide-react";
 import BrandMark from "@/components/BrandMark";
 
 const BENEFITS = [

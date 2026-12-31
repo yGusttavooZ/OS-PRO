@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { base44 } from "@/api/base44Client";
 import { useTenant } from "@/lib/TenantContext";
 import { COMPANY_ROLES, invalidateTenantCache, paged } from "@/lib/tenant";
+import { effectiveMaxUsers } from "@/lib/accountAccess";
 
 export default function TeamSettings() {
   const { company, user, refresh, account } = useTenant();
@@ -125,7 +126,7 @@ export default function TeamSettings() {
 
   const activeCount = members.filter((member) => member.status === "active").length;
   const invitedCount = members.filter((member) => member.status === "invited").length;
-  const maxUsers = Number(account?.max_users || 0);
+  const maxUsers = effectiveMaxUsers(account);
   const reservedUsers = Number.isInteger(account?.reserved_users)
     ? account.reserved_users
     : activeCount + invitedCount;
