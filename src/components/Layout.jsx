@@ -96,7 +96,7 @@ function NavList({ role, isPlatformAdmin, onNavigate }) {
 
 export default function Layout() {
   const { user, logout } = useAuth();
-  const { company, account, role, isPlatformAdmin, can } = useTenant();
+  const { company, account, role, isPlatformAdmin } = useTenant();
   const [open, setOpen] = useState(false);
   const location = useLocation();
 

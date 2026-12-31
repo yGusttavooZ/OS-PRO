@@ -2,6 +2,9 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from '@/App.jsx'
 import '@/index.css'
+import { installErrorMonitoring } from '@/lib/errorMonitoring'
+
+installErrorMonitoring()
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

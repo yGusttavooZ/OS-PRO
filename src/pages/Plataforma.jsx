@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Building2, Loader2, ShieldCheck, Users, Wallet, Plus, Pencil, LogOut, ArrowLeft, Inbox, Trash2, Search, RefreshCw, CreditCard, Clock3,
+  Building2, Loader2, ShieldCheck, Users, Wallet, Plus, Pencil, LogOut, ArrowLeft, Inbox, Trash2, Search, RefreshCw, CreditCard, Clock3, Bug,
 } from "lucide-react";
 import BrandMark from "@/components/BrandMark";
 import CompanyAccountDialog from "@/components/platform/CompanyAccountDialog";
@@ -64,6 +64,7 @@ export default function Plataforma() {
   const [plans, setPlans] = useState([]);
   const [audit, setAudit] = useState([]);
   const [subscriptionEvents, setSubscriptionEvents] = useState([]);
+  const [clientErrors, setClientErrors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [requestActionError, setRequestActionError] = useState("");
@@ -88,9 +89,10 @@ export default function Plataforma() {
       ["Planos (plans)", () => paged("Plan", {}, { sort: "sort_order", limit: 50 })],
       ["Auditoria (auditLogs)", () => paged("AuditLog", {}, { sort: "-at", limit: 40 })],
       ["Histórico de assinaturas", () => paged("SubscriptionEvent", {}, { sort: "-occurred_at", limit: 30 })],
+      ["Erros do aplicativo (clientErrors)", () => paged("ClientError", {}, { sort: "-created_date", limit: 30 })],
     ];
     const results = await Promise.allSettled(tasks.map(([, run]) => run()));
-    const setters = [setCompanies, setAccounts, setMembers, setRequests, setPlans, setAudit, setSubscriptionEvents];
+    const setters = [setCompanies, setAccounts, setMembers, setRequests, setPlans, setAudit, setSubscriptionEvents, setClientErrors];
     const failures = [];
     results.forEach((result, index) => {
       if (result.status === "fulfilled") {
@@ -108,7 +110,9 @@ export default function Plataforma() {
         }
         setters[index](rows);
       }
-      else failures.push(`${tasks[index][0]}: ${result.reason?.message || "permissão negada"}`);
+      // clientErrors só existe depois de republicar as regras novas;
+      // ausência dela não é erro do painel.
+      else if (index !== tasks.length - 1) failures.push(`${tasks[index][0]}: ${result.reason?.message || "permissão negada"}`);
     });
     if (failures.length) {
       console.error("Falha ao carregar dados do painel da plataforma:", failures);
@@ -290,7 +294,7 @@ export default function Plataforma() {
               </div>
             </section>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-              {kpis.map((kpi, index) => (
+              {kpis.map((kpi) => (
                 <div key={kpi.label} className="group relative overflow-hidden rounded-2xl border border-[#e0e9e3] bg-white p-4 shadow-[0_5px_22px_-18px_rgba(20,70,48,0.35)] transition-all hover:-translate-y-0.5 hover:shadow-md sm:p-5">
                   <div className="flex items-start justify-between gap-2">
                     <p className="max-w-[110px] text-[10px] font-bold uppercase leading-relaxed tracking-[0.08em] text-muted-foreground">{kpi.label}</p>
@@ -602,6 +606,32 @@ export default function Plataforma() {
                       <span className="text-muted-foreground">{entry.company_name || "—"}</span>
                       <span className="text-muted-foreground">{entry.target}</span>
                       <span className="text-muted-foreground ml-auto">{dateTime(entry.at || entry.created_date)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="mt-6 overflow-hidden rounded-2xl border border-[#e0e9e3] bg-white p-5 shadow-[0_8px_30px_-24px_rgba(20,70,48,0.35)]">
+              <div className="mb-4 flex items-center gap-2">
+                <span className="grid h-9 w-9 place-items-center rounded-lg bg-muted text-muted-foreground"><Bug className="h-4 w-4" /></span>
+                <div>
+                  <h2 className="font-heading font-bold text-[15px]">Erros recentes do aplicativo</h2>
+                  <p className="mt-0.5 text-xs text-muted-foreground">Falhas registradas automaticamente no navegador dos usuários.</p>
+                </div>
+              </div>
+              {clientErrors.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Nenhum erro registrado. 🎉</p>
+              ) : (
+                <ul className="divide-y divide-border/70">
+                  {clientErrors.slice(0, 12).map((entry) => (
+                    <li key={entry.id} className="py-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="font-semibold text-destructive">{entry.message}</span>
+                        <span className="text-muted-foreground">{entry.path}</span>
+                        <span className="text-muted-foreground ml-auto">{dateTime(entry.created_date)}</span>
+                      </div>
+                      {entry.context && <p className="mt-0.5 text-muted-foreground">{entry.context}</p>}
                     </li>
                   ))}
                 </ul>

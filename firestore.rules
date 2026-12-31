@@ -165,6 +165,157 @@ service cloud.firestore {
         && accountAllowsWritesData(after);
     }
 
+    // ---- Validação de esquema (M1) ----
+    // Campos conhecidos, quando presentes, precisam ter tipo e tamanho
+    // sãos. Campos extras continuam tolerados para não quebrar dados
+    // antigos nem formulários que reenviam o documento inteiro.
+    function optString(data, field, maxSize) {
+      return !(field in data)
+        || (data[field] is string && data[field].size() <= maxSize);
+    }
+    function optNumber(data, field, minValue, maxValue) {
+      return !(field in data)
+        || ((data[field] is int || data[field] is float)
+          && data[field] >= minValue && data[field] <= maxValue);
+    }
+    function orderStatuses() {
+      return ['Orçamento', 'Aguardando aprovação', 'Aprovado',
+        'Aguardando equipamento', 'Em execução', 'Aguardando peça',
+        'Concluído', 'Aguardando retirada', 'Entregue', 'Cancelado'];
+    }
+    function validServiceOrder(data) {
+      return data.doc_type in ['ordem', 'orcamento']
+        && data.status in orderStatuses()
+        && optNumber(data, 'number', 1, 100000000)
+        && optString(data, 'number_label', 30)
+        && optString(data, 'client_id', 200)
+        && optString(data, 'client_name', 200)
+        && optString(data, 'client_document', 50)
+        && optString(data, 'client_phone', 50)
+        && optString(data, 'client_email', 200)
+        && optString(data, 'client_address', 500)
+        && optString(data, 'equipment_id', 200)
+        && optString(data, 'equipment_name', 200)
+        && optString(data, 'equipment_brand', 200)
+        && optString(data, 'equipment_model', 200)
+        && optString(data, 'equipment_serial', 200)
+        && optString(data, 'equipment_accessories', 1000)
+        && optString(data, 'equipment_condition', 1000)
+        && optString(data, 'reported_issue', 5000)
+        && optString(data, 'diagnosis', 5000)
+        && optString(data, 'solution', 5000)
+        && optString(data, 'notes', 5000)
+        && optString(data, 'technician', 200)
+        && optString(data, 'technician_uid', 200)
+        && optString(data, 'warranty_terms', 10000)
+        && optString(data, 'search_key', 1000)
+        && optString(data, 'source_quote_id', 200)
+        && optString(data, 'converted_order_id', 200)
+        && optString(data, 'converted_order_label', 30)
+        && optString(data, 'idempotency_key', 200)
+        && (!('items' in data) || (data.items is list && data.items.size() <= 100))
+        && optNumber(data, 'services_total', 0, 1000000000)
+        && optNumber(data, 'parts_total', 0, 1000000000)
+        && optNumber(data, 'discount', 0, 1000000000)
+        && optNumber(data, 'surcharge', 0, 1000000000)
+        && optNumber(data, 'total', 0, 1000000000)
+        && optNumber(data, 'warranty_days', 0, 3650);
+    }
+    function validClient(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 200
+        && optString(data, 'trade_name', 200)
+        && optString(data, 'document', 50)
+        && optString(data, 'phone', 50)
+        && optString(data, 'whatsapp', 50)
+        && optString(data, 'email', 200)
+        && optString(data, 'zip', 20)
+        && optString(data, 'address', 500)
+        && optString(data, 'address_number', 30)
+        && optString(data, 'district', 200)
+        && optString(data, 'city', 200)
+        && optString(data, 'state', 10)
+        && optString(data, 'notes', 5000)
+        && optString(data, 'search_key', 1000)
+        && (!('active' in data) || data.active is bool);
+    }
+    function validEquipment(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 200
+        && optString(data, 'client_id', 200)
+        && optString(data, 'brand', 200)
+        && optString(data, 'model', 200)
+        && optString(data, 'serial', 200)
+        && optString(data, 'accessories', 1000)
+        && optString(data, 'condition', 1000)
+        && optString(data, 'notes', 5000)
+        && optString(data, 'search_key', 1000);
+    }
+    function validTransaction(data) {
+      return data.type in ['income', 'expense']
+        && data.status in ['pending', 'received', 'paid', 'canceled']
+        && (data.amount is int || data.amount is float)
+        && data.amount > 0 && data.amount <= 1000000000
+        && optString(data, 'category', 200)
+        && optString(data, 'description', 500)
+        && optString(data, 'payment_method', 100)
+        && optString(data, 'reference_date', 30)
+        && optString(data, 'paid_date', 30)
+        && optString(data, 'notes', 5000)
+        && optString(data, 'order_id', 200)
+        && optString(data, 'order_label', 30)
+        && optString(data, 'client_id', 200)
+        && optString(data, 'client_name', 200);
+    }
+    function validOrderEvent(data) {
+      return data.order_id is string && data.order_id.size() <= 200
+        && optString(data, 'order_label', 30)
+        && (!('from_status' in data) || data.from_status == '' || data.from_status in orderStatuses())
+        && (!('to_status' in data) || data.to_status == '' || data.to_status in orderStatuses())
+        && optString(data, 'note', 2000)
+        // Autor, quando informado, precisa ser quem está autenticado:
+        // histórico não forjável. (Opcional só para as regras poderem
+        // ser publicadas antes do código que passou a gravar actor_uid.)
+        && (!('actor_uid' in data) || data.actor_uid == request.auth.uid);
+    }
+    function validAuditLog(data) {
+      return data.actor_uid == request.auth.uid
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 80
+        && optString(data, 'company_name', 200)
+        && optString(data, 'actor_email', 200)
+        && optString(data, 'actor_role', 50)
+        && optString(data, 'target', 500)
+        && optString(data, 'note', 2000);
+    }
+    function validPlanRequest(data) {
+      return data.status in ['pending', 'contacted', 'done', 'canceled']
+        && optString(data, 'company_name', 200)
+        && optString(data, 'plan_id', 200)
+        && optString(data, 'plan_name', 200)
+        && optString(data, 'contact', 200)
+        && optNumber(data, 'price', 0, 1000000);
+    }
+    function validRecord(collectionName, data) {
+      return (collectionName == 'serviceOrders' && validServiceOrder(data))
+        || (collectionName == 'clients' && validClient(data))
+        || (collectionName == 'equipment' && validEquipment(data))
+        || (collectionName == 'transactions' && validTransaction(data))
+        || (collectionName == 'orderEvents' && validOrderEvent(data))
+        || (collectionName == 'auditLogs' && validAuditLog(data))
+        || (collectionName == 'planRequests' && validPlanRequest(data));
+    }
+    // Logo em base64 fica no documento da empresa por enquanto (migrar
+    // para o Storage exige avaliar regras/custo); o teto abaixo impede
+    // inchar o documento além do que a tela já limita (~350 KB).
+    function validCompanyFields(data) {
+      return optString(data, 'name', 200)
+        && optString(data, 'trade_name', 200)
+        && optString(data, 'legal_name', 200)
+        && optString(data, 'logo_url', 2000)
+        && optString(data, 'logo_base64', 500000)
+        && optString(data, 'warranty_terms', 10000)
+        && optNumber(data, 'warranty_days', 0, 3650)
+        && optNumber(data, 'doc_start_number', 1, 100000000);
+    }
+
     match /users/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow create: if signedIn() && request.auth.uid == uid
@@ -184,10 +335,12 @@ service cloud.firestore {
     match /companies/{companyId} {
       allow read: if isMember(companyId) || platformAdmin() || hasPendingInvite(companyId);
       allow create: if signedIn()
+        && validCompanyFields(request.resource.data)
         && request.resource.data.owner_uid == request.auth.uid
         && existsAfter(memberPath(companyId, request.auth.uid))
         && getAfter(memberPath(companyId, request.auth.uid)).data.role == 'admin';
       allow update: if isAdmin(companyId)
+        && validCompanyFields(request.resource.data)
         && request.resource.data.owner_uid == resource.data.owner_uid
         && request.resource.data.company_id == resource.data.company_id;
       allow delete: if false;
@@ -264,7 +417,7 @@ service cloud.firestore {
 
       match /auditLogs/{logId} {
         allow read: if isAdmin(companyId);
-        allow create: if isMember(companyId);
+        allow create: if isMember(companyId) && validAuditLog(request.resource.data);
         allow update, delete: if false;
       }
     }
@@ -420,6 +573,23 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Erros do navegador (monitoramento gratuito): qualquer usuário
+    // autenticado registra o próprio erro; só o platform_admin lê.
+    match /clientErrors/{errorId} {
+      allow read: if platformAdmin();
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 1
+        && request.resource.data.message.size() <= 500
+        && optString(request.resource.data, 'stack', 2000)
+        && optString(request.resource.data, 'context', 120)
+        && optString(request.resource.data, 'path', 200)
+        && optString(request.resource.data, 'user_agent', 300)
+        && request.resource.data.created_at == request.time;
+      allow update, delete: if false;
+    }
+
     match /{collectionName}/{recordId} {
       allow read: if (platformAdmin() && collectionName in ['auditLogs', 'planRequests'])
         || (collectionName == 'serviceOrders'
@@ -451,6 +621,7 @@ service cloud.firestore {
         'serviceOrders', 'clients', 'equipment', 'transactions',
         'orderEvents', 'auditLogs', 'planRequests'
       ] && sameCompanyWrite()
+        && validRecord(collectionName, request.resource.data)
         && (collectionName == 'planRequests'
           || accountAllowsWrites(request.resource.data.company_id))
         && (
@@ -487,6 +658,7 @@ service cloud.firestore {
         ])
       ) || (
         collectionName in ['serviceOrders', 'clients', 'equipment', 'transactions']
+        && validRecord(collectionName, request.resource.data)
         && sameCompanyRecord() && sameCompanyWrite()
         && accountAllowsWrites(resource.data.company_id)
         && request.resource.data.company_id == resource.data.company_id
@@ -503,17 +675,32 @@ service cloud.firestore {
             && (
               role(resource.data.company_id) == 'admin'
               || (role(resource.data.company_id) == 'attendant'
-                && request.resource.data.status == resource.data.status
-                && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-                  'client_id', 'client_name', 'client_document', 'client_phone',
-                  'client_email', 'client_address', 'equipment_id', 'equipment_name',
-                  'equipment_brand', 'equipment_model', 'equipment_serial',
-                  'equipment_accessories', 'equipment_condition', 'reported_issue',
-                  'diagnosis', 'solution', 'items', 'services_total', 'parts_total',
-                  'discount', 'surcharge', 'total', 'technician', 'technician_uid', 'notes',
-                  'warranty_terms', 'warranty_days', 'search_key',
-                  'updated_date', 'updated_at'
-                ]))
+                && (
+                  (request.resource.data.status == resource.data.status
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                      'client_id', 'client_name', 'client_document', 'client_phone',
+                      'client_email', 'client_address', 'equipment_id', 'equipment_name',
+                      'equipment_brand', 'equipment_model', 'equipment_serial',
+                      'equipment_accessories', 'equipment_condition', 'reported_issue',
+                      'diagnosis', 'solution', 'items', 'services_total', 'parts_total',
+                      'discount', 'surcharge', 'total', 'technician', 'technician_uid', 'notes',
+                      'warranty_terms', 'warranty_days', 'search_key',
+                      'updated_date', 'updated_at'
+                    ]))
+                  // Conversão de orçamento em OS (mesma transação cria a
+                  // OS vinculada): só a baixa do orçamento, nada além.
+                  || (resource.data.doc_type == 'orcamento'
+                    && request.resource.data.status == 'Aprovado'
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                      'status', 'converted_order_id', 'converted_order_label',
+                      'updated_date', 'updated_at'
+                    ])
+                    && request.resource.data.converted_order_id is string
+                    && existsAfter(/databases/$(database)/documents/serviceOrders/$(request.resource.data.converted_order_id))
+                    && getAfter(/databases/$(database)/documents/serviceOrders/$(request.resource.data.converted_order_id)).data.company_id == resource.data.company_id
+                    && getAfter(/databases/$(database)/documents/serviceOrders/$(request.resource.data.converted_order_id)).data.doc_type == 'ordem'
+                    && getAfter(/databases/$(database)/documents/serviceOrders/$(request.resource.data.converted_order_id)).data.source_quote_id == recordId)
+                ))
               || (role(resource.data.company_id) == 'technician'
                 && resource.data.doc_type == 'ordem'
                 && resource.data.status in [
