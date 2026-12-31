@@ -34,9 +34,6 @@
   ],
   "exclude": [
     "node_modules",
-    "dist",
-    "src/lib/authMfa.js",
-    "src/lib/authMfaFlow.js",
-    "src/lib/billingEvents.js"
+    "dist"
   ]
 }

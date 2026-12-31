@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, Navigate } from "react-router-dom";
 import { ArrowLeft, Loader2, Save } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
@@ -39,6 +39,11 @@ export default function OrdemForm() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [technicians, setTechnicians] = useState([]);
+  // Chave gerada uma vez por abertura do formulário: se salvar e a
+  // resposta se perder, repetir o envio não duplica a OS.
+  const idempotencyKeyRef = useRef(
+    globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `form-${Date.now()}-${Math.random()}`
+  );
 
   useEffect(() => {
     if (!company) return;
@@ -102,25 +107,8 @@ export default function OrdemForm() {
     setError("");
     let saveStage = "preparar o documento";
     try {
-      let equipmentId = form.equipment_id;
-      if (!equipmentId) {
-        saveStage = "salvar o equipamento";
-        const equipment = await base44.entities.Equipment.create({
-          company_id: company.id,
-          client_id: form.client_id,
-          name: form.equipment_name,
-          brand: form.equipment_brand,
-          model: form.equipment_model,
-          serial: form.equipment_serial,
-          accessories: form.equipment_accessories,
-          condition: form.equipment_condition,
-        });
-        equipmentId = equipment.id;
-      }
-
       const payload = {
         ...form,
-        equipment_id: equipmentId,
         items,
         discount: Number(form.discount) || 0,
         surcharge: Number(form.surcharge) || 0,
@@ -128,6 +116,23 @@ export default function OrdemForm() {
       };
 
       if (editing) {
+        if (!payload.equipment_id) {
+          saveStage = "salvar o equipamento";
+          const equipment = await base44.entities.Equipment.create({
+            company_id: company.id,
+            client_id: form.client_id,
+            name: form.equipment_name,
+            brand: form.equipment_brand,
+            model: form.equipment_model,
+            serial: form.equipment_serial,
+            accessories: form.equipment_accessories,
+            condition: form.equipment_condition,
+          });
+          payload.equipment_id = equipment.id;
+          // Guarda no formulário: se a atualização falhar e o usuário
+          // tentar de novo, reutiliza o equipamento em vez de duplicar.
+          setForm((prev) => ({ ...prev, equipment_id: equipment.id }));
+        }
         const updatedTotals = computeTotals(items, payload.discount, payload.surcharge);
         await base44.entities.ServiceOrder.update(id, {
           ...payload,
@@ -145,7 +150,24 @@ export default function OrdemForm() {
         navigate(`/ordens/${id}`);
       } else {
         saveStage = "criar a ordem de serviço";
-        const created = await createDocument({ company, user, payload });
+        const created = await createDocument({
+          company,
+          user,
+          payload: {
+            ...payload,
+            idempotency_key: idempotencyKeyRef.current,
+            // Equipamento novo entra na mesma transação da OS: se a
+            // criação falhar, não sobra equipamento órfão.
+            equipment_new: payload.equipment_id ? null : {
+              name: form.equipment_name,
+              brand: form.equipment_brand,
+              model: form.equipment_model,
+              serial: form.equipment_serial,
+              accessories: form.equipment_accessories,
+              condition: form.equipment_condition,
+            },
+          },
+        });
         navigate(`/ordens/${created.id}`);
       }
     } catch (err) {

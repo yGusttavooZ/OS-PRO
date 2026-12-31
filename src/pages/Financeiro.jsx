@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { base44 } from "@/api/base44Client";
 import { useTenant } from "@/lib/TenantContext";
-import { invalidateTenantCache, paged } from "@/lib/tenant";
+import { invalidateTenantCache, pagedPage } from "@/lib/tenant";
+import LoadMoreNotice from "@/components/LoadMoreNotice";
 import { brl, monthLabel, periodRange, shortDate } from "@/lib/format";
 
 const PERIODS = [
@@ -35,6 +36,9 @@ export default function Financeiro() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState("");
+  const [limit, setLimit] = useState(400);
+  const [hasMore, setHasMore] = useState(false);
+  const [chartTruncated, setChartTruncated] = useState(false);
 
   const { from, to } = periodRange(period);
 
@@ -43,15 +47,24 @@ export default function Financeiro() {
     setLoading(true);
     setError("");
     try {
-      const [periodRows, historyRows] = await Promise.all([
-        paged("Transaction", {
+      // Gráfico: só os últimos 6 meses (antes baixava o histórico
+      // inteiro até o teto de 400 e cortava sem avisar).
+      const chartFrom = new Date();
+      chartFrom.setMonth(chartFrom.getMonth() - 5, 1);
+      const [periodPage, historyPage] = await Promise.all([
+        pagedPage("Transaction", {
           company_id: company.id,
           reference_date: { $gte: from.slice(0, 10), $lte: to.slice(0, 10) },
-        }, { sort: "-reference_date", limit: 400 }),
-        paged("Transaction", { company_id: company.id }, { sort: "-reference_date", limit: 400 }),
+        }, { sort: "-reference_date", limit }),
+        pagedPage("Transaction", {
+          company_id: company.id,
+          reference_date: { $gte: chartFrom.toISOString().slice(0, 10) },
+        }, { sort: "-reference_date", limit: 1000 }),
       ]);
-      setRows(periodRows);
-      setChartRows(historyRows);
+      setRows(periodPage.rows);
+      setHasMore(periodPage.hasMore);
+      setChartRows(historyPage.rows);
+      setChartTruncated(historyPage.hasMore);
     } catch (err) {
       setError(err?.message || "Não foi possível carregar os lançamentos financeiros.");
     } finally {
@@ -59,9 +72,11 @@ export default function Financeiro() {
     }
   };
 
+  useEffect(() => { setLimit(400); }, [period]);
+
   useEffect(() => {
     load();
-  }, [company?.id, period]);
+  }, [company?.id, period, limit]);
 
   const filtered = useMemo(
     () =>
@@ -190,7 +205,19 @@ export default function Financeiro() {
         </div>
       )}
 
-      <section aria-label="Resumo financeiro" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+      <LoadMoreNotice
+        hasMore={hasMore}
+        loading={loading}
+        onLoadMore={() => setLimit((value) => value + 400)}
+        label="Há mais lançamentos neste período além dos carregados: os totais acima estão parciais. Carregue mais para completar."
+      />
+      {chartTruncated && (
+        <p className="mt-3 text-xs text-amber-700 dark:text-amber-300">
+          O gráfico de 6 meses atingiu o limite de carregamento e pode estar parcial.
+        </p>
+      )}
+
+      <section aria-label="Resumo financeiro" className="mt-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         {kpis.map((kpi) => (
           <div key={kpi.label} className="surface p-4 sm:p-5">
             <div className="flex items-center justify-between gap-3">

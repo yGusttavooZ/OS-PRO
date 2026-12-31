@@ -1,6 +1,5 @@
+import { lazy, Suspense } from 'react';
 import { Toaster } from "@/components/ui/toaster"
-import { QueryClientProvider } from '@tanstack/react-query'
-import { queryClientInstance } from '@/lib/query-client'
 import { BrowserRouter as Router, Route, Routes, Navigate } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
@@ -12,22 +11,32 @@ import RequireCompany from '@/components/RequireCompany';
 import PlatformGuard from '@/components/PlatformGuard';
 import RequireRole from '@/components/RequireRole';
 import Layout from '@/components/Layout';
-import Login from '@/pages/Login';
-import Register from '@/pages/Register';
-import ForgotPassword from '@/pages/ForgotPassword';
-import ResetPassword from '@/pages/ResetPassword';
-import Dashboard from '@/pages/Dashboard';
-import Onboarding from '@/pages/Onboarding';
-import Ordens from '@/pages/Ordens';
-import OrdemForm from '@/pages/OrdemForm';
-import OrdemDetalhe from '@/pages/OrdemDetalhe';
-import OrdemImprimir from '@/pages/OrdemImprimir';
-import Clientes from '@/pages/Clientes';
-import ClienteDetalhe from '@/pages/ClienteDetalhe';
-import Equipamentos from '@/pages/Equipamentos';
-import Financeiro from '@/pages/Financeiro';
-import Configuracoes from '@/pages/Configuracoes';
-import Plataforma from '@/pages/Plataforma';
+import ErrorBoundary from '@/components/ErrorBoundary';
+
+// Páginas sob demanda: quem abre o login não baixa o painel da
+// plataforma, o financeiro (gráficos) nem a impressão de OS.
+const Login = lazy(() => import('@/pages/Login'));
+const Register = lazy(() => import('@/pages/Register'));
+const ForgotPassword = lazy(() => import('@/pages/ForgotPassword'));
+const ResetPassword = lazy(() => import('@/pages/ResetPassword'));
+const Dashboard = lazy(() => import('@/pages/Dashboard'));
+const Onboarding = lazy(() => import('@/pages/Onboarding'));
+const Ordens = lazy(() => import('@/pages/Ordens'));
+const OrdemForm = lazy(() => import('@/pages/OrdemForm'));
+const OrdemDetalhe = lazy(() => import('@/pages/OrdemDetalhe'));
+const OrdemImprimir = lazy(() => import('@/pages/OrdemImprimir'));
+const Clientes = lazy(() => import('@/pages/Clientes'));
+const ClienteDetalhe = lazy(() => import('@/pages/ClienteDetalhe'));
+const Equipamentos = lazy(() => import('@/pages/Equipamentos'));
+const Financeiro = lazy(() => import('@/pages/Financeiro'));
+const Configuracoes = lazy(() => import('@/pages/Configuracoes'));
+const Plataforma = lazy(() => import('@/pages/Plataforma'));
+
+const PageFallback = () => (
+  <div className="fixed inset-0 flex items-center justify-center">
+    <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin"></div>
+  </div>
+);
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -55,6 +64,7 @@ const AuthenticatedApp = () => {
   // Render the main app
   return (
     <TenantProvider>
+      <Suspense fallback={<PageFallback />}>
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/register/employee" element={<Register />} />
@@ -80,6 +90,7 @@ const AuthenticatedApp = () => {
         </Route>
         <Route path="*" element={<PageNotFound />} />
       </Routes>
+      </Suspense>
     </TenantProvider>
   );
 };
@@ -89,13 +100,13 @@ function App() {
 
   return (
     <AuthProvider>
-      <QueryClientProvider client={queryClientInstance}>
+      <ErrorBoundary>
         <Router>
           <ScrollToTop />
           <AuthenticatedApp />
         </Router>
         <Toaster />
-      </QueryClientProvider>
+      </ErrorBoundary>
     </AuthProvider>
   )
 }

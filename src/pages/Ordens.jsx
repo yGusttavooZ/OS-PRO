@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useTenant } from "@/lib/TenantContext";
-import { ORDER_STATUSES, paged } from "@/lib/tenant";
+import { ORDER_STATUSES, pagedPage } from "@/lib/tenant";
+import LoadMoreNotice from "@/components/LoadMoreNotice";
 import { brl, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +25,11 @@ export default function Ordens() {
   const [search, setSearch] = useState("");
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [limit, setLimit] = useState(80);
+  const [hasMore, setHasMore] = useState(false);
+  const [truncated, setTruncated] = useState(false);
+
+  useEffect(() => { setLimit(80); }, [tab, status, search]);
 
   useEffect(() => {
     if (!company?.id) return;
@@ -37,16 +43,18 @@ export default function Ordens() {
       } else if (tab !== "all") query.doc_type = tab;
       if (status !== "all") query.status = status;
       if (search.trim()) query.search_key = { $regex: search.trim().toLowerCase() };
-      const rows = await paged("ServiceOrder", query, { sort: "-created_date", limit: 80 });
+      const page = await pagedPage("ServiceOrder", query, { sort: "-created_date", limit });
       if (!alive) return;
-      setOrders(rows);
+      setOrders(page.rows);
+      setHasMore(page.hasMore);
+      setTruncated(page.truncated);
       setLoading(false);
     }, 300);
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, [company?.id, role, user?.uid, tab, status, search]);
+  }, [company?.id, role, user?.uid, tab, status, search, limit]);
 
   return (
     <div>
@@ -177,6 +185,13 @@ export default function Ordens() {
             </div>
           )}
         </div>
+        <LoadMoreNotice
+          hasMore={hasMore}
+          truncated={truncated}
+          loading={loading}
+          onLoadMore={() => setLimit((value) => value + 80)}
+          label="Existem mais documentos além dos exibidos. Use a busca ou carregue mais."
+        />
       </div>
     </div>
   );

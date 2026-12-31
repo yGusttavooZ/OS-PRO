@@ -15,9 +15,8 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { base44 } from "@/api/base44Client";
 import { useTenant } from "@/lib/TenantContext";
-import { ORDER_STATUSES, changeOrderStatus, convertQuote, invalidateTenantCache, paged, updateRecord } from "@/lib/tenant";
+import { ORDER_STATUSES, changeOrderStatus, convertQuote, deleteOrderWithEvents, invalidateTenantCache, paged, updateRecord } from "@/lib/tenant";
 import { brl, dateTime, formatDoc, formatPhone, shortDate } from "@/lib/format";
 
 function InfoRow({ label, value }) {
@@ -145,9 +144,13 @@ export default function OrdemDetalhe() {
   };
 
   const handleDelete = async () => {
-    await base44.entities.OrderEvent.deleteMany({ company_id: company.id, order_id: order.id });
-    await base44.entities.ServiceOrder.delete(order.id);
-    navigate("/ordens");
+    setError("");
+    try {
+      await deleteOrderWithEvents({ company, order });
+      navigate("/ordens");
+    } catch (err) {
+      setError(err?.message || "Não foi possível excluir o documento. Tente novamente.");
+    }
   };
 
   if (loading) {

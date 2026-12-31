@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { base44 } from "@/api/base44Client";
 import { useTenant } from "@/lib/TenantContext";
-import { invalidateTenantCache, paged } from "@/lib/tenant";
+import { invalidateTenantCache, paged, pagedPage } from "@/lib/tenant";
+import LoadMoreNotice from "@/components/LoadMoreNotice";
 
 export default function Equipamentos() {
   const { company, can } = useTenant();
@@ -16,22 +17,25 @@ export default function Equipamentos() {
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [limit, setLimit] = useState(200);
+  const [hasMore, setHasMore] = useState(false);
 
   const load = async () => {
     if (!company?.id) return;
     setLoading(true);
-    const [equipmentRows, clientRows] = await Promise.all([
-      paged("Equipment", { company_id: company.id }, { sort: "-created_date", limit: 200 }),
+    const [equipmentPage, clientRows] = await Promise.all([
+      pagedPage("Equipment", { company_id: company.id }, { sort: "-created_date", limit }),
       paged("Client", { company_id: company.id }, { limit: 300 }),
     ]);
-    setEquipment(equipmentRows);
+    setEquipment(equipmentPage.rows);
+    setHasMore(equipmentPage.hasMore);
     setClients(clientRows);
     setLoading(false);
   };
 
   useEffect(() => {
     load();
-  }, [company?.id]);
+  }, [company?.id, limit]);
 
   const clientMap = useMemo(() => {
     const map = {};
@@ -174,6 +178,12 @@ export default function Equipamentos() {
             </div>
           )}
         </div>
+        <LoadMoreNotice
+          hasMore={hasMore}
+          loading={loading}
+          onLoadMore={() => setLimit((value) => value + 200)}
+          label="Existem mais equipamentos além dos exibidos (a busca cobre só os carregados). Carregue mais para ver o restante."
+        />
       </div>
 
       <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">

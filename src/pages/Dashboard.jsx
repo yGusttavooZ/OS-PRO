@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { base44 } from "@/api/base44Client";
 import { useTenant } from "@/lib/TenantContext";
-import { ORDER_STATUSES, paged } from "@/lib/tenant";
+import { ORDER_STATUSES, pagedPage } from "@/lib/tenant";
+import LoadMoreNotice from "@/components/LoadMoreNotice";
 import { brl, monthLabel, num, periodRange } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -39,6 +40,7 @@ export default function Dashboard() {
   const [orders, setOrders] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [clients, setClients] = useState(0);
+  const [truncated, setTruncated] = useState(false);
 
   useEffect(() => {
     if (!company?.id) return;
@@ -51,18 +53,33 @@ export default function Dashboard() {
           orderQuery.technician_uid = user?.uid || "";
           orderQuery.doc_type = "ordem";
         }
-        const [orderRows, txRows, clientCount] = await Promise.all([
-          paged("ServiceOrder", orderQuery, { sort: "-created_date" }),
+        // Janelas com teto explícito (antes baixava tudo sem limite):
+        // OS dos últimos 12 meses e lançamentos desde o início do ano
+        // ou dos últimos 6 meses, o que for mais antigo. Se o teto for
+        // atingido, a tela avisa que os números estão parciais.
+        const ordersFrom = new Date();
+        ordersFrom.setMonth(ordersFrom.getMonth() - 12);
+        orderQuery.created_date = { $gte: ordersFrom.toISOString() };
+        const txFrom = new Date(Math.min(
+          new Date(new Date().getFullYear(), 0, 1).getTime(),
+          new Date(new Date().setMonth(new Date().getMonth() - 5, 1)).getTime()
+        ));
+        const [orderPage, txPage, clientCount] = await Promise.all([
+          pagedPage("ServiceOrder", orderQuery, { sort: "-created_date", limit: 1000 }),
           can.finance
-            ? paged("Transaction", { company_id: company.id }, { sort: "-reference_date" })
-            : Promise.resolve([]),
+            ? pagedPage("Transaction", {
+              company_id: company.id,
+              reference_date: { $gte: txFrom.toISOString().slice(0, 10) },
+            }, { sort: "-reference_date", limit: 2000 })
+            : Promise.resolve({ rows: [], hasMore: false }),
           can.viewClients
             ? base44.entities.Client.count({ company_id: company.id })
             : Promise.resolve(0),
         ]);
         if (!alive) return;
-        setOrders(orderRows);
-        setTransactions(txRows);
+        setOrders(orderPage.rows);
+        setTransactions(txPage.rows);
+        setTruncated(orderPage.hasMore || txPage.hasMore);
         setClients(clientCount || 0);
       } finally {
         if (alive) setLoading(false);
@@ -210,6 +227,12 @@ export default function Dashboard() {
           </div>
         </div>
       </section>
+
+      <LoadMoreNotice
+        hasMore={truncated}
+        label="Volume alto de registros: os números do painel consideram os registros mais recentes e podem estar parciais."
+      />
+      {truncated && <div className="mb-4" />}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="OS emitidas" value={loading ? "—" : num(counts.total)} hint="Ordens criadas no período" icon={FileText} delay={0} />

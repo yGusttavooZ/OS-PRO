@@ -1,7 +1,7 @@
 import {
   Timestamp, addDoc, collection, deleteDoc, doc, getCountFromServer, getDoc, getDocs,
   limit as firestoreLimit, orderBy, query, runTransaction, serverTimestamp,
-  updateDoc, where,
+  updateDoc, where, writeBatch,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { buildSubscriptionEvent } from "@/lib/subscriptions";
@@ -57,6 +57,7 @@ const COLLECTIONS = {
   Plan: "plans",
   PlanRequest: "planRequests",
   SubscriptionEvent: "subscriptionEvents",
+  ClientError: "clientErrors",
 };
 
 const READ_TTL = 12000;
@@ -93,7 +94,9 @@ function normalizeSnapshot(snapshot) {
 function matchesLocal(value, condition) {
   if (condition && typeof condition === "object" && !Array.isArray(condition)) {
     if (Object.prototype.hasOwnProperty.call(condition, "$regex")) {
-      try { return new RegExp(condition.$regex, "i").test(String(value ?? "")); } catch { return false; }
+      // Busca literal (não regex): o texto do usuário nunca vira padrão,
+      // então buscar por "[" ou "(" encontra o texto em vez de falhar.
+      return String(value ?? "").toLowerCase().includes(String(condition.$regex).toLowerCase());
     }
     if (Object.prototype.hasOwnProperty.call(condition, "$gte") && !(value >= condition.$gte)) return false;
     if (Object.prototype.hasOwnProperty.call(condition, "$lte") && !(value <= condition.$lte)) return false;
@@ -104,12 +107,29 @@ function matchesLocal(value, condition) {
   return value === condition;
 }
 
-export async function paged(entityName, filters = {}, options = {}) {
+// Teto de varredura da busca local (search_key): acima disso a busca
+// pode não enxergar registros antigos, e isso é sinalizado em `truncated`
+// para a tela avisar em vez de mostrar resultado parcial como se fosse total.
+export const LOCAL_SEARCH_SCAN_LIMIT = 1000;
+
+/**
+ * Lista registros com metadados de corte.
+ * Retorna { rows, hasMore, truncated }:
+ * - hasMore: existem mais registros além do limite pedido (a tela deve
+ *   oferecer "carregar mais" em vez de fingir que a lista acabou);
+ * - truncated: a busca local atingiu o teto de varredura.
+ * options: { sort, limit, offset } — offset é aplicado sobre a janela
+ * ordenada (busca limit+offset+1 no servidor, sem baixar a coleção).
+ */
+export async function pagedPage(entityName, filters = {}, options = {}) {
   const userId = auth.currentUser?.uid || "anonymous";
   const cacheKey = `${userId}::${entityName}::${JSON.stringify(filters || {})}::${JSON.stringify(options || {})}`;
   const cached = readCache.get(cacheKey);
   if (cached && Date.now() - cached.at < READ_TTL) return cached.data;
   if (inFlight.has(cacheKey)) return inFlight.get(cacheKey);
+
+  const limit = Number(options?.limit) > 0 ? Number(options.limit) : 0;
+  const offset = Number(options?.offset) > 0 ? Number(options.offset) : 0;
 
   const task = (async () => {
     if (Object.prototype.hasOwnProperty.call(filters || {}, "id")) {
@@ -119,8 +139,9 @@ export async function paged(entityName, filters = {}, options = {}) {
       const matched = rows.filter((row) =>
         Object.entries(otherFilters).every(([field, condition]) => matchesLocal(row[field], condition))
       );
-      readCache.set(cacheKey, { at: Date.now(), data: matched });
-      return matched;
+      const page = { rows: matched, hasMore: false, truncated: false };
+      readCache.set(cacheKey, { at: Date.now(), data: page });
+      return page;
     }
 
     const constraints = [];
@@ -144,14 +165,24 @@ export async function paged(entityName, filters = {}, options = {}) {
     const sortValue = options?.sort || "";
     const sortField = sortValue.replace(/^-/, "");
     const descending = sortValue.startsWith("-");
+    // Técnico: ordenação local para não exigir índice composto novo.
     const localSort = Boolean(filters?.technician_uid);
-    if (sortField && !localFilters.length && !localSort) constraints.push(orderBy(sortField, descending ? "desc" : "asc"));
-    if (Number(options?.limit) > 0 && !localFilters.length && !localSort) constraints.push(firestoreLimit(Number(options.limit)));
+    const localWindow = localFilters.length > 0 || localSort;
+    if (sortField && !localWindow) constraints.push(orderBy(sortField, descending ? "desc" : "asc"));
+    if (localFilters.length) {
+      // Busca local varre no máximo LOCAL_SEARCH_SCAN_LIMIT registros.
+      constraints.push(firestoreLimit(LOCAL_SEARCH_SCAN_LIMIT + 1));
+    } else if (limit && !localSort) {
+      // +1 para saber se há próxima página sem contar a coleção inteira.
+      constraints.push(firestoreLimit(offset + limit + 1));
+    }
 
     const snapshot = await getDocs(query(collection(db, collectionName(entityName)), ...constraints));
     let rows = snapshot.docs.map(normalizeSnapshot);
+    const truncated = localFilters.length > 0 && rows.length > LOCAL_SEARCH_SCAN_LIMIT;
+    if (truncated) rows = rows.slice(0, LOCAL_SEARCH_SCAN_LIMIT);
     rows = rows.filter((row) => Object.entries(filters || {}).every(([field, condition]) => matchesLocal(row[field], condition)));
-    if (sortField && (localFilters.length || localSort)) {
+    if (sortField && localWindow) {
       rows.sort((a, b) => {
         const av = a[sortField] ?? "";
         const bv = b[sortField] ?? "";
@@ -159,13 +190,25 @@ export async function paged(entityName, filters = {}, options = {}) {
         return descending ? -cmp : cmp;
       });
     }
-    if (Number(options?.limit) > 0 && (localFilters.length || localSort)) rows = rows.slice(0, Number(options.limit));
-    readCache.set(cacheKey, { at: Date.now(), data: rows });
-    return rows;
+    let hasMore = false;
+    if (limit) {
+      hasMore = rows.length > offset + limit;
+      rows = rows.slice(offset, offset + limit);
+    } else if (offset) {
+      rows = rows.slice(offset);
+    }
+    const page = { rows, hasMore, truncated };
+    readCache.set(cacheKey, { at: Date.now(), data: page });
+    return page;
   })().finally(() => inFlight.delete(cacheKey));
 
   inFlight.set(cacheKey, task);
   return task;
+}
+
+export async function paged(entityName, filters = {}, options = {}) {
+  const page = await pagedPage(entityName, filters, options);
+  return page.rows;
 }
 
 export async function createRecord(entityName, payload) {
@@ -176,47 +219,72 @@ export async function createRecord(entityName, payload) {
   return { id: ref.id, ...record };
 }
 
-/** Cria uma OS e incrementa o consumo mensal na mesma transação. */
-async function createMonthlyServiceOrder(payload) {
-  const companyId = payload.company_id;
-  if (!companyId) throw new Error("Empresa não identificada para validar o limite de OS.");
-  const accountRef = doc(db, "companyAccounts", companyId);
-  const orderRef = doc(collection(db, "serviceOrders"));
-  const now = new Date();
+function stampNewRecord(payload, now = new Date()) {
+  const nowIso = now.toISOString();
+  return {
+    ...payload,
+    created_date: payload.created_date || nowIso,
+    updated_date: nowIso,
+    created_at: serverTimestamp(),
+    updated_at: serverTimestamp(),
+  };
+}
+
+function auditRecord(company, user, action, target, note) {
+  return stampNewRecord({
+    company_id: company?.id || "", company_name: company?.name || "",
+    // actor_uid precisa ser o uid autenticado: as regras conferem isso
+    // para a auditoria não ser forjável em nome de outra pessoa.
+    actor_uid: auth.currentUser?.uid || user?.uid || "",
+    actor_email: user?.email || "",
+    actor_role: user?.company_role || user?.role || "", action,
+    target: target || "", note: note || "", at: new Date().toISOString(),
+  });
+}
+
+function orderEventRecord(company, user, order, fromStatus, toStatus, note) {
+  return stampNewRecord({
+    company_id: company.id, order_id: order.id, order_label: order.number_label,
+    from_status: fromStatus || "", to_status: toStatus || "", note: note || "",
+    actor_uid: auth.currentUser?.uid || user?.uid || "",
+    user_name: user?.full_name || user?.email || "", user_email: user?.email || "",
+    at: new Date().toISOString(),
+  });
+}
+
+/**
+ * Valida a conta e prepara a atualização do consumo mensal dentro de uma
+ * transação já aberta. Lança erro (abortando tudo) se o plano não permite.
+ */
+function monthlyUsageUpdate(account, now) {
+  if (!account) throw new Error("Assinatura da empresa não encontrada.");
+  if (!accountAllowsBusinessWrites(account, now)) {
+    throw new Error(isTrialExpired(account, now)
+      ? "O período de teste terminou. Contrate um plano para criar novas OS."
+      : "A assinatura da empresa não está ativa. Não é possível criar novas OS.");
+  }
+  const maxOrders = effectiveMaxOrdersMonth(account);
+  if (maxOrders < 1) throw new Error("O plano atual não permite criar ordens de serviço.");
   const year = now.getUTCFullYear();
   const month = now.getUTCMonth() + 1;
-  const timestamp = serverTimestamp();
-  const nowIso = now.toISOString();
-  const record = {
-    ...payload, created_date: payload.created_date || nowIso,
-    updated_date: nowIso, created_at: timestamp, updated_at: timestamp,
+  const sameMonth = account.orders_month_year === year && account.orders_month_number === month;
+  const nextCount = sameMonth ? (Number(account.orders_month_count) || 0) + 1 : 1;
+  if (nextCount > maxOrders) {
+    throw new Error(`Limite mensal atingido: ${maxOrders} ordens de serviço. O limite será renovado no próximo mês.`);
+  }
+  return {
+    orders_month_year: year, orders_month_number: month,
+    orders_month_count: nextCount, orders_month_updated_at: serverTimestamp(),
   };
+}
 
-  await runTransaction(db, async (transaction) => {
-    const accountSnap = await transaction.get(accountRef);
-    if (!accountSnap.exists()) throw new Error("Assinatura da empresa não encontrada.");
-    const account = accountSnap.data();
-    if (!accountAllowsBusinessWrites(account, now)) {
-      throw new Error(isTrialExpired(account, now)
-        ? "O período de teste terminou. Contrate um plano para criar novas OS."
-        : "A assinatura da empresa não está ativa. Não é possível criar novas OS.");
-    }
-    const maxOrders = effectiveMaxOrdersMonth(account);
-    if (maxOrders < 1) throw new Error("O plano atual não permite criar ordens de serviço.");
-    const sameMonth = account.orders_month_year === year && account.orders_month_number === month;
-    const nextCount = sameMonth ? (Number(account.orders_month_count) || 0) + 1 : 1;
-    if (nextCount > maxOrders) {
-      throw new Error(`Limite mensal atingido: ${maxOrders} ordens de serviço. O limite será renovado no próximo mês.`);
-    }
-    transaction.update(accountRef, {
-      orders_month_year: year, orders_month_number: month,
-      orders_month_count: nextCount, orders_month_updated_at: timestamp,
-    });
-    transaction.set(orderRef, record);
-  });
-
-  invalidateTenantCache("ServiceOrder", "CompanyAccount");
-  return { id: orderRef.id, ...record };
+function counterAdvance(counterSnap, company) {
+  const start = Number(company.doc_start_number) > 0 ? Number(company.doc_start_number) : 1;
+  if (!counterSnap.exists()) {
+    return { number: start, write: { key: "doc", value: start + 1, updated_at: serverTimestamp() }, create: true };
+  }
+  const current = Number(counterSnap.data().value) || start;
+  return { number: current, write: { value: current + 1, updated_at: serverTimestamp() }, create: false };
 }
 
 export async function updateRecord(entityName, id, payload) {
@@ -394,9 +462,46 @@ export async function deleteRecord(entityName, id) {
 
 export async function deleteRecords(entityName, filters = {}) {
   const rows = await paged(entityName, filters);
-  await Promise.all(rows.map((row) => deleteDoc(doc(db, collectionName(entityName), row.id))));
+  // Batch em lotes (limite de 500 operações por batch no Firestore):
+  // ou apaga o lote inteiro, ou nada dele — sem exclusão pela metade
+  // silenciosa como no Promise.all de deleteDoc.
+  for (let i = 0; i < rows.length; i += 450) {
+    const batch = writeBatch(db);
+    for (const row of rows.slice(i, i + 450)) {
+      batch.delete(doc(db, collectionName(entityName), row.id));
+    }
+    await batch.commit();
+  }
   invalidateTenantCache(entityName);
   return rows.length;
+}
+
+/**
+ * Exclui a OS e o histórico dela. O último batch apaga os eventos
+ * restantes e a OS juntos; se algo falhar antes, a OS continua
+ * existindo e a operação pode ser repetida sem deixar órfãos.
+ */
+export async function deleteOrderWithEvents({ company, order }) {
+  const events = await paged("OrderEvent", { company_id: company.id, order_id: order.id });
+  const orderRef = doc(db, "serviceOrders", order.id);
+  if (events.length <= 449) {
+    const batch = writeBatch(db);
+    for (const event of events) batch.delete(doc(db, "orderEvents", event.id));
+    batch.delete(orderRef);
+    await batch.commit();
+  } else {
+    for (let i = 0; i < events.length - 449; i += 450) {
+      const batch = writeBatch(db);
+      for (const event of events.slice(i, i + 450)) batch.delete(doc(db, "orderEvents", event.id));
+      await batch.commit();
+    }
+    const remaining = events.slice(Math.max(0, events.length - 449));
+    const batch = writeBatch(db);
+    for (const event of remaining) batch.delete(doc(db, "orderEvents", event.id));
+    batch.delete(orderRef);
+    await batch.commit();
+  }
+  invalidateTenantCache("ServiceOrder", "OrderEvent");
 }
 
 export async function countRecords(entityName, filters = {}) {
@@ -424,24 +529,20 @@ export async function nextDocNumber(company) {
 
 export async function logAudit(company, user, action, target, note) {
   try {
-    await createRecord("AuditLog", {
-      company_id: company?.id || "", company_name: company?.name || "",
-      actor_uid: user?.uid || user?.id || "", actor_email: user?.email || "",
-      actor_role: user?.company_role || user?.role || "", action,
-      target: target || "", note: note || "", at: new Date().toISOString(),
-    });
+    const record = auditRecord(company, user, action, target, note);
+    const ref = await addDoc(collection(db, "auditLogs"), record);
+    invalidateTenantCache("AuditLog");
+    return { id: ref.id, ...record };
   } catch (error) {
     console.warn("Não foi possível registrar a auditoria", error);
   }
 }
 
 export async function addOrderEvent(company, user, order, fromStatus, toStatus, note) {
-  return createRecord("OrderEvent", {
-    company_id: company.id, order_id: order.id, order_label: order.number_label,
-    from_status: fromStatus || "", to_status: toStatus || "", note: note || "",
-    user_name: user?.full_name || user?.email || "", user_email: user?.email || "",
-    at: new Date().toISOString(),
-  });
+  const record = orderEventRecord(company, user, order, fromStatus, toStatus, note);
+  const ref = await addDoc(collection(db, "orderEvents"), record);
+  invalidateTenantCache("OrderEvent");
+  return { id: ref.id, ...record };
 }
 
 export function orderPayload({ company, payload, number, docType, status, totals, items }) {
@@ -468,65 +569,202 @@ export function orderPayload({ company, payload, number, docType, status, totals
     ),
     warranty_days: Number(payload.warranty_days) || 90,
     source_quote_id: payload.source_quote_id || "",
+    converted_order_id: payload.converted_order_id || "",
+    converted_order_label: payload.converted_order_label || "",
+    idempotency_key: payload.idempotency_key || "",
     search_key: buildSearchKey(docLabel(docType, number), payload.client_name, payload.client_document, payload.equipment_name, payload.equipment_serial, payload.reported_issue),
   };
 }
 
+/**
+ * Cria OS/orçamento numa transação única: contador (número), consumo
+ * mensal do plano, equipamento novo (se houver), documento, evento de
+ * histórico e auditoria. Ou grava tudo, ou nada — sem número queimado,
+ * equipamento órfão ou OS sem histórico.
+ *
+ * payload.idempotency_key (gerada uma vez pelo formulário): se a
+ * gravação tiver sucesso mas a resposta se perder, repetir o envio com
+ * a mesma chave devolve o documento já criado em vez de duplicar.
+ * payload.equipment_new: dados de equipamento ainda não cadastrado,
+ * criado na mesma transação.
+ */
 export async function createDocument({ company, user, payload }) {
   const docType = payload.doc_type === "ordem" ? "ordem" : "orcamento";
-  let number;
-  try {
-    number = await nextDocNumber(company);
-  } catch (error) {
-    throw new Error(`Falha ao reservar o número do documento: ${error?.message || error}`);
-  }
   const items = (payload.items || []).filter((item) => String(item?.description || "").trim());
   const totals = computeTotals(items, payload.discount, payload.surcharge);
   const status = payload.status || (docType === "ordem" ? "Aprovado" : "Orçamento");
   const now = new Date();
-  const record = orderPayload({ company, payload, number, docType, status, totals, items });
-  record.opened_at = payload.opened_at || now.toISOString();
-  record.entry_time = payload.entry_time || now.toTimeString().slice(0, 5);
-  let created;
-  try {
-    created = docType === "ordem"
-      ? await createMonthlyServiceOrder(record)
-      : await createRecord("ServiceOrder", record);
-  } catch (error) {
-    throw new Error(`Falha ao gravar a OS e atualizar o limite mensal: ${error?.message || error}`);
-  }
-  await addOrderEvent(company, user, created, null, status, "Documento criado");
-  await logAudit(company, user, "create_order", created.number_label, `${docType} criado`);
+  const idempotencyKey = String(payload.idempotency_key || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 80);
+  const orderRef = idempotencyKey
+    ? doc(db, "serviceOrders", `req_${idempotencyKey}`)
+    : doc(collection(db, "serviceOrders"));
+  const counterRef = doc(db, "companies", company.id, "counters", "doc");
+  const accountRef = doc(db, "companyAccounts", company.id);
+  const equipmentRef = payload.equipment_new ? doc(collection(db, "equipment")) : null;
+  const eventRef = doc(collection(db, "orderEvents"));
+  const auditRef = doc(collection(db, "auditLogs"));
+
+  let created = null;
+  await runTransaction(db, async (transaction) => {
+    const [existingSnap, counterSnap, accountSnap] = await Promise.all([
+      idempotencyKey ? transaction.get(orderRef) : Promise.resolve(null),
+      transaction.get(counterRef),
+      docType === "ordem" ? transaction.get(accountRef) : Promise.resolve(null),
+    ]);
+    if (existingSnap?.exists()) {
+      const existing = existingSnap.data();
+      if (existing.company_id !== company.id) {
+        throw new Error("Esta solicitação já foi usada por outra empresa. Recarregue a página.");
+      }
+      created = { id: orderRef.id, ...existing };
+      return;
+    }
+    const usage = docType === "ordem"
+      ? monthlyUsageUpdate(accountSnap?.exists() ? accountSnap.data() : null, now)
+      : null;
+    const { number, write: counterWrite, create: counterCreate } = counterAdvance(counterSnap, company);
+    const record = orderPayload({
+      company,
+      payload: {
+        ...payload,
+        equipment_id: equipmentRef ? equipmentRef.id : payload.equipment_id,
+        idempotency_key: idempotencyKey,
+      },
+      number, docType, status, totals, items,
+    });
+    record.opened_at = payload.opened_at || now.toISOString();
+    record.entry_time = payload.entry_time || now.toTimeString().slice(0, 5);
+    const stamped = stampNewRecord(record, now);
+    created = { id: orderRef.id, ...stamped };
+
+    if (counterCreate) transaction.set(counterRef, counterWrite);
+    else transaction.update(counterRef, counterWrite);
+    if (usage) transaction.update(accountRef, usage);
+    if (equipmentRef) {
+      transaction.set(equipmentRef, stampNewRecord({
+        company_id: company.id,
+        client_id: payload.client_id || "",
+        name: payload.equipment_new.name || payload.equipment_name || "",
+        brand: payload.equipment_new.brand || "",
+        model: payload.equipment_new.model || "",
+        serial: payload.equipment_new.serial || "",
+        accessories: payload.equipment_new.accessories || "",
+        condition: payload.equipment_new.condition || "",
+        notes: payload.equipment_new.notes || "",
+        search_key: buildSearchKey(
+          payload.equipment_new.name, payload.equipment_new.brand,
+          payload.equipment_new.model, payload.equipment_new.serial
+        ),
+      }, now));
+    }
+    transaction.set(orderRef, stamped);
+    transaction.set(eventRef, orderEventRecord(company, user, created, null, status, "Documento criado"));
+    transaction.set(auditRef, auditRecord(company, user, "create_order", created.number_label, `${docType} criado`));
+  });
+
+  invalidateTenantCache("ServiceOrder", "CompanyAccount", "Equipment", "OrderEvent", "AuditLog");
   return created;
 }
 
+/** Altera o status e grava o evento no histórico no mesmo batch. */
 export async function changeOrderStatus({ company, user, order, status, note }) {
-  const updated = await updateRecord("ServiceOrder", order.id, {
+  const now = new Date();
+  const data = {
     status,
-    ...(status === "Entregue" ? { exit_at: new Date().toISOString(), exit_time: new Date().toTimeString().slice(0, 5) } : {}),
-  });
-  await addOrderEvent(company, user, order, order.status, status, note);
-  return updated;
+    ...(status === "Entregue" ? { exit_at: now.toISOString(), exit_time: now.toTimeString().slice(0, 5) } : {}),
+    updated_date: now.toISOString(),
+    updated_at: serverTimestamp(),
+  };
+  const batch = writeBatch(db);
+  batch.update(doc(db, "serviceOrders", order.id), data);
+  batch.set(
+    doc(collection(db, "orderEvents")),
+    orderEventRecord(company, user, order, order.status, status, note)
+  );
+  await batch.commit();
+  invalidateTenantCache("ServiceOrder", "OrderEvent");
+  return { id: order.id, ...data };
 }
 
+/**
+ * Converte orçamento em OS numa transação única: contador, consumo
+ * mensal, nova OS, baixa do orçamento (status + vínculo), eventos e
+ * auditoria. Repetir a conversão devolve a OS já criada (id da OS é
+ * derivado do orçamento), sem duplicar nem consumir cota de novo.
+ */
 export async function convertQuote({ company, user, quote }) {
-  const number = await nextDocNumber(company);
-  const totals = computeTotals(quote.items || [], quote.discount, quote.surcharge);
   const now = new Date();
-  const record = orderPayload({
-    company, docType: "ordem", number, status: "Aprovado", totals, items: quote.items || [],
-    payload: {
-      ...quote, source_quote_id: quote.id,
-      warranty_terms: quote.warranty_terms || company.warranty_terms || DEFAULT_WARRANTY,
-      warranty_days: quote.warranty_days || company.warranty_days || 90,
-    },
+  const quoteRef = doc(db, "serviceOrders", quote.id);
+  const orderRef = doc(db, "serviceOrders", `conv_${quote.id}`);
+  const counterRef = doc(db, "companies", company.id, "counters", "doc");
+  const accountRef = doc(db, "companyAccounts", company.id);
+  const quoteEventRef = doc(collection(db, "orderEvents"));
+  const orderEventRef = doc(collection(db, "orderEvents"));
+  const auditRef = doc(collection(db, "auditLogs"));
+
+  let created = null;
+  await runTransaction(db, async (transaction) => {
+    const [quoteSnap, existingSnap, counterSnap, accountSnap] = await Promise.all([
+      transaction.get(quoteRef),
+      transaction.get(orderRef),
+      transaction.get(counterRef),
+      transaction.get(accountRef),
+    ]);
+    if (existingSnap.exists()) {
+      created = { id: orderRef.id, ...existingSnap.data() };
+      return;
+    }
+    if (!quoteSnap.exists()) throw new Error("Orçamento não encontrado.");
+    const currentQuote = quoteSnap.data();
+    if (currentQuote.company_id !== company.id || currentQuote.doc_type !== "orcamento") {
+      throw new Error("Este documento não é um orçamento desta empresa.");
+    }
+    if (currentQuote.converted_order_id) {
+      throw new Error("Este orçamento já foi convertido em OS.");
+    }
+    const usage = monthlyUsageUpdate(accountSnap.exists() ? accountSnap.data() : null, now);
+    const { number, write: counterWrite, create: counterCreate } = counterAdvance(counterSnap, company);
+    const items = (currentQuote.items || []).filter((item) => String(item?.description || "").trim());
+    const totals = computeTotals(items, currentQuote.discount, currentQuote.surcharge);
+    const record = orderPayload({
+      company, docType: "ordem", number, status: "Aprovado", totals, items,
+      payload: {
+        ...currentQuote, source_quote_id: quote.id, idempotency_key: "",
+        converted_order_id: "", converted_order_label: "",
+        warranty_terms: currentQuote.warranty_terms || company.warranty_terms || DEFAULT_WARRANTY,
+        warranty_days: currentQuote.warranty_days || company.warranty_days || 90,
+      },
+    });
+    record.opened_at = now.toISOString();
+    record.entry_time = now.toTimeString().slice(0, 5);
+    const stamped = stampNewRecord(record, now);
+    created = { id: orderRef.id, ...stamped };
+
+    if (counterCreate) transaction.set(counterRef, counterWrite);
+    else transaction.update(counterRef, counterWrite);
+    transaction.update(accountRef, usage);
+    transaction.set(orderRef, stamped);
+    transaction.update(quoteRef, {
+      status: "Aprovado",
+      converted_order_id: orderRef.id,
+      converted_order_label: created.number_label,
+      updated_date: now.toISOString(),
+      updated_at: serverTimestamp(),
+    });
+    transaction.set(quoteEventRef, orderEventRecord(
+      company, user, { id: quote.id, number_label: currentQuote.number_label },
+      currentQuote.status, "Aprovado", `Aprovado e convertido na ${created.number_label}`
+    ));
+    transaction.set(orderEventRef, orderEventRecord(
+      company, user, created, null, "Aprovado",
+      `Originada do orçamento ${currentQuote.number_label}`
+    ));
+    transaction.set(auditRef, auditRecord(
+      company, user, "convert_quote", currentQuote.number_label,
+      `Convertido em ${created.number_label}`
+    ));
   });
-  record.opened_at = now.toISOString();
-  record.entry_time = now.toTimeString().slice(0, 5);
-  const created = await createMonthlyServiceOrder(record);
-  await updateRecord("ServiceOrder", quote.id, { status: "Aprovado" });
-  await addOrderEvent(company, user, quote, quote.status, "Aprovado", `Aprovado e convertido na ${created.number_label}`);
-  await addOrderEvent(company, user, created, null, "Aprovado", `Originada do orçamento ${quote.number_label}`);
-  await logAudit(company, user, "convert_quote", quote.number_label, `Convertido em ${created.number_label}`);
+
+  invalidateTenantCache("ServiceOrder", "CompanyAccount", "OrderEvent", "AuditLog");
   return created;
 }

@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { base44 } from "@/api/base44Client";
 import { useTenant } from "@/lib/TenantContext";
-import { invalidateTenantCache, paged } from "@/lib/tenant";
+import { invalidateTenantCache, pagedPage } from "@/lib/tenant";
+import LoadMoreNotice from "@/components/LoadMoreNotice";
 import { formatDoc, formatPhone, shortDate } from "@/lib/format";
 
 export default function Clientes() {
@@ -18,21 +19,28 @@ export default function Clientes() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [message, setMessage] = useState("");
+  const [limit, setLimit] = useState(100);
+  const [hasMore, setHasMore] = useState(false);
+  const [truncated, setTruncated] = useState(false);
 
   const load = async () => {
     if (!company?.id) return;
     setLoading(true);
     const query = { company_id: company.id };
     if (search.trim()) query.search_key = { $regex: search.trim().toLowerCase() };
-    const rows = await paged("Client", query, { sort: "name", limit: 100 });
-    setClients(rows);
+    const page = await pagedPage("Client", query, { sort: "name", limit });
+    setClients(page.rows);
+    setHasMore(page.hasMore);
+    setTruncated(page.truncated);
     setLoading(false);
   };
+
+  useEffect(() => { setLimit(100); }, [search]);
 
   useEffect(() => {
     const timer = setTimeout(load, search ? 300 : 0);
     return () => clearTimeout(timer);
-  }, [company?.id, search]);
+  }, [company?.id, search, limit]);
 
   const handleDelete = async (client) => {
     setMessage("");
@@ -185,6 +193,13 @@ export default function Clientes() {
             </div>
           )}
         </div>
+        <LoadMoreNotice
+          hasMore={hasMore}
+          truncated={truncated}
+          loading={loading}
+          onLoadMore={() => setLimit((value) => value + 100)}
+          label="Existem mais clientes além dos exibidos. Use a busca ou carregue mais."
+        />
       </div>
 
       <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
