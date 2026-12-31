@@ -1,11 +1,12 @@
 import { GoogleAuthProvider, OAuthProvider, signInWithPopup } from "firebase/auth";
-import { doc, getDoc, runTransaction, serverTimestamp } from "firebase/firestore";
+import { doc, runTransaction, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { auth } from "@/lib/firebase";
 import {
   countRecords, createRecord, deleteRecord, deleteRecords,
-  paged, updateRecord,
+  invalidateTenantCache, paged, updateRecord,
 } from "@/lib/tenant";
+import { accountAllowsBusinessWrites, effectiveMaxUsers } from "@/lib/accountAccess";
 
 const emailKey = (value = "") => String(value).trim().toLowerCase();
 
@@ -47,9 +48,13 @@ const entityApi = (entityName) => ({
 
       const alreadyReserved = inviteSnap.exists() && inviteSnap.data().status === "pending";
       if (!alreadyReserved) {
+        if (!accountAllowsBusinessWrites(account)) {
+          throw new Error("O período de teste terminou ou a assinatura não está ativa. Contrate um plano para convidar a equipe.");
+        }
+        const maxUsers = effectiveMaxUsers(account);
         const next = account.reserved_users + 1;
-        if (next > Number(account.max_users || 0)) {
-          throw new Error(`Limite do plano atingido: ${account.max_users || 0} usuários.`);
+        if (next > maxUsers) {
+          throw new Error(`Limite do plano atingido: ${maxUsers} usuários.`);
         }
         transaction.update(accountRef, { reserved_users: next, seat_change_email: email, seat_change_member_id: email, seat_change_action: "reserve", seat_change_at: timestamp, updated_at: timestamp });
       }
@@ -109,9 +114,13 @@ const entityApi = (entityName) => ({
       if (wasReserved !== willBeReserved) delta = willBeReserved ? 1 : -1;
 
       if (delta > 0) {
+        if (!accountAllowsBusinessWrites(accountSnap.data())) {
+          throw new Error("O período de teste terminou ou a assinatura não está ativa. Contrate um plano para reativar membros.");
+        }
+        const maxUsers = effectiveMaxUsers(accountSnap.data());
         const next = accountSnap.data().reserved_users + 1;
-        if (next > Number(accountSnap.data().max_users || 0)) {
-          throw new Error(`Limite do plano atingido: ${accountSnap.data().max_users || 0} usuários.`);
+        if (next > maxUsers) {
+          throw new Error(`Limite do plano atingido: ${maxUsers} usuários.`);
         }
         transaction.update(accountRef, { reserved_users: next, seat_change_email: emailKey(member.user_email || id), seat_change_member_id: id, seat_change_action: "reserve", seat_change_at: timestamp, updated_at: timestamp });
       } else if (delta < 0) {

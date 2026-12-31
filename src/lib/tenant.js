@@ -1,10 +1,13 @@
 import {
-  addDoc, collection, deleteDoc, doc, getCountFromServer, getDoc, getDocs,
+  Timestamp, addDoc, collection, deleteDoc, doc, getCountFromServer, getDoc, getDocs,
   limit as firestoreLimit, orderBy, query, runTransaction, serverTimestamp,
   updateDoc, where,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { buildSubscriptionEvent } from "@/lib/subscriptions";
+import {
+  accountAllowsBusinessWrites, effectiveMaxOrdersMonth, isTrialExpired,
+} from "@/lib/accountAccess";
 import { onAuthStateChanged } from "firebase/auth";
 
 export const ORDER_STATUSES = [
@@ -193,10 +196,12 @@ async function createMonthlyServiceOrder(payload) {
     const accountSnap = await transaction.get(accountRef);
     if (!accountSnap.exists()) throw new Error("Assinatura da empresa não encontrada.");
     const account = accountSnap.data();
-    if (account.status !== "active") {
-      throw new Error("A assinatura da empresa não está ativa. Não é possível criar novas OS.");
+    if (!accountAllowsBusinessWrites(account, now)) {
+      throw new Error(isTrialExpired(account, now)
+        ? "O período de teste terminou. Contrate um plano para criar novas OS."
+        : "A assinatura da empresa não está ativa. Não é possível criar novas OS.");
     }
-    const maxOrders = Number(account.max_orders_month) || 0;
+    const maxOrders = effectiveMaxOrdersMonth(account);
     if (maxOrders < 1) throw new Error("O plano atual não permite criar ordens de serviço.");
     const sameMonth = account.orders_month_year === year && account.orders_month_number === month;
     const nextCount = sameMonth ? (Number(account.orders_month_count) || 0) + 1 : 1;
@@ -242,8 +247,13 @@ export async function saveCompanySubscriptionAccount({ companyId, accountId, pay
       || previous.trial_ends_at !== (payload.trial_ends_at || "")
       || previous.current_period_end !== (payload.current_period_end || "");
 
+    const trialEnd = payload.trial_ends_at ? new Date(payload.trial_ends_at) : null;
     transaction.set(accountRef, {
       ...payload,
+      // Espelho em Timestamp: as regras do Firestore não comparam a
+      // string ISO de trial_ends_at com request.time.
+      trial_ends_at_ts: trialEnd && !Number.isNaN(trialEnd.getTime())
+        ? Timestamp.fromDate(trialEnd) : null,
       company_id: companyId,
       updated_at: serverTimestamp(),
       ...(accountSnap.exists() ? {} : { created_at: serverTimestamp() }),
@@ -353,6 +363,7 @@ export async function activatePlanRequest(request) {
       reserved_users: Number.isInteger(accountSnap.data()?.reserved_users)
         ? accountSnap.data().reserved_users : 1,
       trial_ends_at: "",
+      trial_ends_at_ts: null,
       current_period_end: periodEnd.toISOString(),
       updated_at: serverTimestamp(),
       ...(accountSnap.exists() ? {} : { created_at: serverTimestamp() }),

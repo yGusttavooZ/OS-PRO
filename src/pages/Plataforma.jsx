@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import {
   Building2, Loader2, ShieldCheck, Users, Wallet, Plus, Pencil, LogOut, ArrowLeft, Inbox, Trash2, Search, RefreshCw, CreditCard, Clock3,
 } from "lucide-react";
-import PageHeader from "@/components/PageHeader";
 import BrandMark from "@/components/BrandMark";
 import CompanyAccountDialog from "@/components/platform/CompanyAccountDialog";
 import PlanDialog from "@/components/platform/PlanDialog";
@@ -487,14 +486,13 @@ export default function Plataforma() {
                             {event.metadata?.previous_amount != null ? ` · ${brl(event.metadata.previous_amount)}` : ""}
                             {event.metadata?.previous_plan_name ? ` · ${event.metadata.previous_plan_name}` : ""}
                           </p>
+                        )}
                         {(event.metadata?.trial_ends_at || event.metadata?.previous_trial_ends_at || event.metadata?.current_period_end || event.metadata?.previous_period_end) && (
                           <p className="text-[11px] text-muted-foreground">
                             Período: {event.metadata?.previous_period_end ? `antes ${shortDate(event.metadata.previous_period_end)}` : event.metadata?.previous_trial_ends_at ? `teste anterior ${shortDate(event.metadata.previous_trial_ends_at)}` : "—"}
                             {event.metadata?.current_period_end ? ` · agora ${shortDate(event.metadata.current_period_end)}` : event.metadata?.trial_ends_at ? ` · teste até ${shortDate(event.metadata.trial_ends_at)}` : ""}
                           </p>
                         )}
-                        )}
-
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">{SUBSCRIPTION_STATUS_LABELS[event.status] || event.status}</span>

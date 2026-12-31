@@ -1,7 +1,8 @@
 import {
-  collection, doc, getDoc, runTransaction, serverTimestamp, setDoc, updateDoc,
+  Timestamp, collection, doc, getDoc, runTransaction, serverTimestamp, setDoc, updateDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { TRIAL_MAX_ORDERS_MONTH, TRIAL_MAX_USERS, trialEndsAt } from "@/lib/accountAccess";
 const DEFAULT_WARRANTY = "A garantia cobre exclusivamente os serviços executados e as peças substituídas nesta ordem de serviço, pelo prazo indicado acima, contado da data de entrega do equipamento. Não estão cobertos danos por mau uso, quedas, oxidação, sobrecarga elétrica, violação por terceiros, vírus e arquivos pessoais. Os dados armazenados no equipamento são de responsabilidade do cliente, sendo recomendado backup prévio. Equipamentos não retirados em até 90 dias após a comunicação de conclusão poderão ser considerados abandonados, conforme o artigo 1.275 do Código Civil.";
 
 const emailKey = (email = "") => email.trim().toLowerCase();
@@ -9,7 +10,7 @@ const emailKey = (email = "") => email.trim().toLowerCase();
 export async function loadTenantProfile(user) {
   if (!user?.uid) return { userProfile: null, company: null, account: null, membership: null };
   const profileSnap = await getDoc(doc(db, "users", user.uid));
-  const userProfile = profileSnap.exists() ? { id: profileSnap.id, ...profileSnap.data() } : null;
+  const userProfile = profileSnap.exists() ? { id: profileSnap.id, .../** @type {any} */ (profileSnap.data()) } : null;
   const companyId = userProfile?.company_id;
   if (!companyId) return { userProfile, company: null, account: null, membership: null, accessRevoked: false };
 
@@ -40,7 +41,7 @@ export async function findPendingInvite(email) {
   const inviteRef = doc(db, "invites", emailKey(email));
   const snap = await getDoc(inviteRef);
   if (!snap.exists()) return null;
-  const invite = { id: snap.id, ...snap.data() };
+  const invite = { id: snap.id, .../** @type {any} */ (snap.data()) };
   return invite.status === "pending" ? invite : null;
 }
 
@@ -119,7 +120,8 @@ export async function createCompanyForUser({ user, form }) {
   const counterRef = doc(db, "companies", companyRef.id, "counters", "doc");
   const userRef = doc(db, "users", user.uid);
   const companyName = form.name.trim();
-  const trialEnd = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
+  const trialEndDate = trialEndsAt();
+  const trialEnd = trialEndDate.toISOString();
   const membershipCreatedDate = new Date().toISOString();
 
   const company = {
@@ -152,7 +154,9 @@ export async function createCompanyForUser({ user, form }) {
     transaction.set(accountRef, {
       company_id: companyRef.id, company_name: companyName, status: "trial",
       plan_id: "", plan_name: "Período de teste", price: 0,
-      trial_ends_at: trialEnd, contact_email: user.email || "",
+      max_users: TRIAL_MAX_USERS, max_orders_month: TRIAL_MAX_ORDERS_MONTH,
+      trial_ends_at: trialEnd, trial_ends_at_ts: Timestamp.fromDate(trialEndDate),
+      contact_email: user.email || "",
       reserved_users: 1,
       created_at: serverTimestamp(),
     });

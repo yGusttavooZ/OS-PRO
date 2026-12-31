@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { loadTenantProfile } from "@/lib/firestoreTenant";
 import { TenantContext } from "@/lib/tenantContextObject";
 
+/** @type {any} */
 const EMPTY = { loading: true, company: null, account: null, membership: null, userProfile: null, accessRevoked: false };
 
 export function TenantProvider({ children }) {

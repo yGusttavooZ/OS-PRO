@@ -6,7 +6,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useTenant } from "@/lib/TenantContext";
 import { paged } from "@/lib/tenant";
 import { formatDoc, formatPhone } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import ClientDialog from "@/components/clients/ClientDialog";
 
 export default function ClientPicker({ value, onChange }) {
