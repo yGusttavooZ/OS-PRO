@@ -1,15 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  CircleCheck,
-  FileText,
-  ShieldCheck,
-  Sparkles,
-  Wrench,
-} from "lucide-react";
+import { ArrowLeft, Check, ShieldCheck, Sparkles, Wrench } from "lucide-react";
 import BrandMark from "@/components/BrandMark";
 
 const BENEFITS = [
@@ -19,11 +10,6 @@ const BENEFITS = [
   "Financeiro com receitas e despesas",
 ];
 
-const METRICS = [
-  { value: "OS", label: "numeradas" },
-  { value: "PDF", label: "com sua marca" },
-  { value: "14 dias", label: "de teste grátis" },
-];
 
 const PREVIEW_ROWS = [
   { label: "Em execução", value: 8, width: "72%" },
@@ -68,7 +54,7 @@ export default function AuthLayout({
             aria-hidden="true"
           />
 
-          <div className="relative flex items-center gap-3.5">
+          <div className="relative mx-auto flex w-full max-w-[42rem] items-center gap-3.5">
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/[0.07] ring-1 ring-white/[0.14] backdrop-blur">
               <BrandMark className="h-8 w-8 text-white" />
             </span>
@@ -80,7 +66,7 @@ export default function AuthLayout({
             </div>
           </div>
 
-          <div className="relative max-w-xl animate-rise">
+          <div className="relative mx-auto w-full max-w-[42rem] animate-rise">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/80 ring-1 ring-white/[0.16] backdrop-blur">
               <Sparkles className="h-3 w-3 text-[hsl(152_72%_72%)]" aria-hidden="true" /> Plataforma
               completa
@@ -88,7 +74,7 @@ export default function AuthLayout({
             <h2 className="mt-7 font-heading text-[38px] font-extrabold leading-[1.04] tracking-[-0.035em] xl:text-[48px]">
               {panelTitle}
             </h2>
-            <p className="mt-5 max-w-md text-[14.5px] leading-relaxed text-white/65">
+            <p className="mt-5 max-w-lg text-[14.5px] leading-relaxed text-white/65">
               {panelSubtitle}
             </p>
 
@@ -141,55 +127,13 @@ export default function AuthLayout({
                   ))}
                 </div>
               </div>
-
-              {/* Cards flutuantes */}
-              <div
-                className="animate-float absolute -right-3 -top-5 hidden items-center gap-2.5 rounded-2xl bg-white px-3.5 py-2.5 text-[#123b2a] shadow-[0_18px_40px_-16px_rgba(0,0,0,0.55)] xl:flex"
-                aria-hidden="true"
-              >
-                <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#e9f5ed] text-[#23764a]">
-                  <CircleCheck className="h-4 w-4" />
-                </span>
-                <span className="leading-tight">
-                  <span className="block text-[11.5px] font-bold">OS-0042 pronta</span>
-                  <span className="block text-[10px] text-[#54816a]">aguardando retirada</span>
-                </span>
-              </div>
-              <div
-                className="animate-float absolute -bottom-5 -left-3 hidden items-center gap-2.5 rounded-2xl bg-white/[0.08] px-3.5 py-2.5 ring-1 ring-white/[0.16] backdrop-blur-md xl:flex [animation-delay:1.6s]"
-                aria-hidden="true"
-              >
-                <span className="grid h-8 w-8 place-items-center rounded-xl bg-white/[0.10] text-[hsl(152_72%_74%)]">
-                  <FileText className="h-4 w-4" />
-                </span>
-                <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-white/90">
-                  Orçamento aprovado
-                  <ArrowRight className="h-3.5 w-3.5 text-[hsl(152_72%_74%)]" />
-                  virou OS
-                </span>
-              </div>
             </div>
           </div>
 
-          <div className="relative mt-12">
-            <div className="grid grid-cols-3 gap-3">
-              {METRICS.map((metric) => (
-                <div
-                  key={metric.label}
-                  className="rounded-2xl bg-white/[0.05] px-4 py-3.5 ring-1 ring-white/[0.09] backdrop-blur-sm transition-colors duration-300 hover:bg-white/[0.08]"
-                >
-                  <p className="font-heading text-[16px] font-extrabold tracking-[-0.02em] text-white">
-                    {metric.value}
-                  </p>
-                  <p className="mt-0.5 text-[10.5px] text-white/50">{metric.label}</p>
-                </div>
-              ))}
-            </div>
-            <p className="mt-5 flex items-center gap-2 text-[11px] text-white/45">
-              <ShieldCheck className="h-3.5 w-3.5 text-[hsl(152_72%_72%)]" aria-hidden="true" /> Seus
-              dados ficam visíveis apenas para a sua equipe
-            </p>
-          </div>
+          <p className="relative mx-auto mt-12 flex w-full max-w-[42rem] items-center gap-2 text-[11px] text-white/45">
+            <ShieldCheck className="h-3.5 w-3.5 text-[hsl(152_72%_72%)]" aria-hidden="true" /> Seus
+            dados ficam visíveis apenas para a sua equipe
+          </p>
         </aside>
 
         {/* ---------- Lado do formulário ---------- */}
