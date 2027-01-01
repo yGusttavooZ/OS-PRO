@@ -15,6 +15,7 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 
 // Páginas sob demanda: quem abre o login não baixa o painel da
 // plataforma, o financeiro (gráficos) nem a impressão de OS.
+const Landing = lazy(() => import('@/pages/Landing'));
 const Login = lazy(() => import('@/pages/Login'));
 const Register = lazy(() => import('@/pages/Register'));
 const ForgotPassword = lazy(() => import('@/pages/ForgotPassword'));
@@ -71,12 +72,18 @@ const AuthenticatedApp = () => {
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        {/* Raiz: visitante deslogado vê a página de vendas; logado cai
+            direto no dashboard, sem fricção. */}
+        <Route element={<ProtectedRoute unauthenticatedElement={<Landing />} />}>
+          <Route element={<RequireCompany><Layout /></RequireCompany>}>
+            <Route path="/" element={<Dashboard />} />
+          </Route>
+        </Route>
         <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
           <Route path="/onboarding" element={<Onboarding />} />
           <Route path="/plataforma" element={<PlatformGuard><Plataforma /></PlatformGuard>} />
           <Route path="/ordens/:id/imprimir" element={<RequireCompany><RequireRole allowedRoles={["admin", "attendant"]}><OrdemImprimir /></RequireRole></RequireCompany>} />
           <Route element={<RequireCompany><Layout /></RequireCompany>}>
-            <Route path="/" element={<Dashboard />} />
             <Route path="/ordens" element={<Ordens />} />
             <Route path="/ordens/nova" element={<RequireRole allowedRoles={["admin", "attendant"]}><OrdemForm /></RequireRole>} />
             <Route path="/ordens/:id" element={<OrdemDetalhe />} />
