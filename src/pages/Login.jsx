@@ -20,7 +20,7 @@ import { safeReturnTo } from "@/lib/authReturnTo";
 import { friendlyAuthError } from "@/lib/authErrors";
 
 const INPUT_CLASS =
-  "h-12 rounded-xl border-border/70 bg-muted/40 pl-10 pr-11 text-[13.5px] transition-all focus-visible:border-primary/40 focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-primary/15";
+  "h-[52px] rounded-2xl border-border/80 bg-muted/30 pl-11 pr-11 text-[14px] shadow-[inset_0_1px_2px_rgba(18,59,42,0.05)] transition-all duration-200 hover:border-primary/30 hover:bg-muted/50 focus-visible:border-primary/50 focus-visible:bg-card focus-visible:shadow-[0_0_0_4px_hsl(var(--primary)/0.12)] focus-visible:ring-0";
 
 // Só o e-mail é lembrado (nunca a senha), para o retorno ser um toque só.
 const LAST_EMAIL_KEY = "ospro:last-email";
@@ -114,16 +114,16 @@ export default function Login() {
         </span>
       }
     >
-      <div className="mb-5">
+      <div className="mb-6">
         <div className="flex items-center gap-3.5">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-primary/15 bg-gradient-to-br from-primary/15 via-primary/[0.08] to-chart-3/10 text-primary shadow-inner shadow-primary/10">
+          <span className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-[18px] border border-primary/15 bg-gradient-to-br from-primary/15 via-primary/[0.08] to-chart-3/10 text-primary shadow-inner shadow-primary/10">
             <LockKeyhole className="h-5 w-5" strokeWidth={1.8} />
           </span>
           <div className="min-w-0">
             <div className="mb-1 inline-flex items-center rounded-full bg-[#e9f5ed] px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.17em] text-[#23764a]">
               Acesso à plataforma
             </div>
-            <h1 className="font-heading text-[25px] font-extrabold tracking-[-0.035em] text-foreground sm:text-[28px]">
+            <h1 className="font-heading text-[27px] font-extrabold tracking-[-0.035em] text-foreground sm:text-[31px]">
               Acesse sua conta
             </h1>
             <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
@@ -146,7 +146,7 @@ export default function Login() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4" aria-busy={busy}>
+      <form onSubmit={handleSubmit} className="space-y-5" aria-busy={busy}>
         <div className="space-y-2">
           <Label htmlFor="email" className="text-[12.5px] font-semibold text-foreground/80">
             E-mail
@@ -228,7 +228,7 @@ export default function Login() {
 
         <Button
           type="submit"
-          className="cta-gradient h-12 w-full rounded-xl text-[13.5px] font-semibold text-white shadow-lg shadow-primary/25 transition-all hover:brightness-110 active:scale-[0.99]"
+          className="cta-gradient h-[52px] w-full rounded-2xl text-[14px] font-semibold text-white shadow-[0_16px_32px_-14px_hsl(var(--primary)/0.65)] transition-all duration-200 hover:-translate-y-px hover:brightness-110 hover:shadow-[0_20px_38px_-14px_hsl(var(--primary)/0.7)] active:translate-y-0 active:scale-[0.99] disabled:translate-y-0"
           disabled={busy}
         >
           {pending === "email" ? (
@@ -255,7 +255,7 @@ export default function Login() {
 
       <Button
         variant="outline"
-        className="h-12 w-full rounded-xl border-border/80 bg-card text-[13.5px] font-semibold shadow-sm transition-all hover:border-border hover:bg-muted/50"
+        className="h-[52px] w-full rounded-2xl border-border/80 bg-card text-[14px] font-semibold shadow-[0_6px_18px_-10px_rgba(18,59,42,0.35)] transition-all duration-200 hover:-translate-y-px hover:border-primary/30 hover:bg-muted/40 hover:shadow-[0_12px_24px_-12px_rgba(18,59,42,0.4)] active:translate-y-0"
         onClick={handleGoogle}
         disabled={busy}
       >
