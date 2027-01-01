@@ -1,50 +1,27 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  ArrowLeft,
-  ArrowRightLeft,
-  CheckCircle2,
-  ClipboardList,
-  FileDown,
-  ShieldCheck,
-  Sparkles,
-  Wallet,
-  Wrench,
-} from "lucide-react";
+import { ArrowLeft, BarChart3, Check, Plus, ShieldCheck, Wrench } from "lucide-react";
 import BrandMark from "@/components/BrandMark";
+import StatusBadge from "@/components/StatusBadge";
 
-const BENEFITS = [
-  { icon: ClipboardList, label: "Ordens de serviço numeradas" },
-  { icon: ArrowRightLeft, label: "Orçamentos com conversão em OS" },
-  { icon: FileDown, label: "Documentos em PDF com sua marca" },
-  { icon: Wallet, label: "Financeiro com receitas e despesas" },
+// Uma linha de prova, discreta — sem grade de benefícios competindo com a prévia.
+const PROOF = ["OS numeradas", "PDF com a sua marca", "Financeiro completo"];
+
+// Prévia ilustrativa no mesmo padrão do hero da página de vendas: um mini
+// painel branco, limpo, como peça central única do painel esquerdo.
+const PREVIEW_STATS = [
+  { label: "OS emitidas", value: "18" },
+  { label: "Em execução", value: "4" },
+  { label: "Entregues", value: "11" },
 ];
 
-// Quadros da prévia ilustrativa: os números respiram como um painel em uso,
-// sem prometer dado real (o selo "prévia ilustrativa" continua visível).
-const PREVIEW_FRAMES = [
-  [
-    { label: "Em execução", value: 8, width: "72%" },
-    { label: "Aguardando peça", value: 4, width: "42%" },
-    { label: "Entregues", value: 12, width: "92%" },
-  ],
-  [
-    { label: "Em execução", value: 7, width: "64%" },
-    { label: "Aguardando peça", value: 4, width: "42%" },
-    { label: "Entregues", value: 13, width: "96%" },
-  ],
-  [
-    { label: "Em execução", value: 9, width: "78%" },
-    { label: "Aguardando peça", value: 3, width: "34%" },
-    { label: "Entregues", value: 13, width: "96%" },
-  ],
+const PREVIEW_ORDERS = [
+  { code: "OS-0042", detail: "Notebook · troca de tela", status: "Aguardando retirada" },
+  { code: "OS-0041", detail: "Celular · troca de bateria", status: "Em execução" },
+  { code: "OS-0040", detail: "Impressora · manutenção", status: "Aguardando aprovação" },
 ];
 
-const PREVIEW_ACTIVITY = [
-  "OS entregue e PDF gerado com a sua marca",
-  "Orçamento aprovado e convertido em OS",
-  "Receita lançada no financeiro",
-];
+const PREVIEW_BARS = [38, 56, 46, 72, 62, 88];
 
 export default function AuthLayout({
   icon: Icon,
@@ -64,13 +41,12 @@ export default function AuthLayout({
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
     const id = window.setInterval(
-      () => setFrame((current) => (current + 1) % PREVIEW_FRAMES.length),
+      () => setFrame((current) => (current + 1) % PREVIEW_ORDERS.length),
       3200,
     );
     return () => window.clearInterval(id);
   }, []);
 
-  const previewRows = PREVIEW_FRAMES[frame];
 
   return (
     <div className="min-h-screen bg-background">
@@ -97,7 +73,7 @@ export default function AuthLayout({
             aria-hidden="true"
           />
 
-          <div className="relative mx-auto flex w-full max-w-[42rem] items-center gap-3.5">
+          <div className="relative mx-auto flex w-full max-w-[38rem] items-center gap-3.5">
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/[0.07] ring-1 ring-white/[0.14] backdrop-blur">
               <BrandMark className="h-8 w-8 text-white" />
             </span>
@@ -109,102 +85,134 @@ export default function AuthLayout({
             </div>
           </div>
 
-          <div className="relative mx-auto w-full max-w-[42rem] animate-rise">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/80 ring-1 ring-white/[0.16] backdrop-blur">
-              <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[hsl(152_72%_72%)] opacity-70" />
-                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[hsl(152_72%_72%)]" />
-              </span>
-              <Sparkles className="h-3 w-3 text-[hsl(152_72%_72%)]" aria-hidden="true" /> Plataforma
-              completa
-            </span>
-            <h2 className="mt-7 font-heading text-[38px] font-extrabold leading-[1.04] tracking-[-0.035em] xl:text-[48px]">
+          <div className="relative mx-auto w-full max-w-[38rem] animate-rise">
+            <h2 className="font-heading text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] xl:text-[52px]">
               {panelTitle}
             </h2>
-            <span
-              className="auth-accent-bar mt-6 block h-1 w-16 rounded-full bg-gradient-to-r from-[hsl(152_72%_56%)] to-[hsl(174_72%_58%)]"
-              aria-hidden="true"
-            />
-            <p className="mt-5 max-w-lg text-[14.5px] leading-relaxed text-white/65">
+            <p className="mt-5 max-w-md text-[15px] leading-relaxed text-white/65">
               {panelSubtitle}
             </p>
-
-            <ul className="mt-9 grid gap-2.5 sm:grid-cols-2">
-              {BENEFITS.map(({ icon: BenefitIcon, label }) => (
-                <li
-                  key={label}
-                  className="group flex items-center gap-3 rounded-xl bg-white/[0.04] px-3.5 py-3 text-[12.5px] leading-snug text-white/85 ring-1 ring-white/[0.07] backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/[0.08] hover:ring-white/[0.16]"
-                >
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[hsl(152_68%_50%_/_0.16)] text-[hsl(152_72%_74%)] ring-1 ring-white/10 transition-transform duration-300 group-hover:scale-110">
-                    <BenefitIcon className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  {label}
+            <ul className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] font-medium text-white/75">
+              {PROOF.map((item) => (
+                <li key={item} className="flex items-center gap-1.5">
+                  <Check className="h-3.5 w-3.5 text-[hsl(152_72%_70%)]" aria-hidden="true" />
+                  {item}
                 </li>
               ))}
             </ul>
 
-            {/* Mini prévia do painel, como no hero da página de vendas */}
-            <div className="relative mt-10">
+            {/* Mini painel, como no hero da página de vendas — foco visual único */}
+            <div className="relative mt-11">
+              <p className="sr-only">
+                Prévia ilustrativa do painel do OS PRO: cartões com OS emitidas, em execução e
+                entregues, ordens recentes com status e gráfico de faturamento.
+              </p>
               <div
-                className="pointer-events-none absolute -inset-6 rounded-[32px] bg-[hsl(152_72%_46%_/_0.14)] blur-2xl"
+                className="pointer-events-none absolute -inset-8 rounded-[48px] bg-[hsl(152_72%_45%_/_0.20)] blur-[70px]"
                 aria-hidden="true"
               />
-              <div className="relative overflow-hidden rounded-2xl bg-white/[0.06] shadow-[0_30px_70px_-30px_rgba(0,0,0,0.65)] ring-1 ring-white/[0.12] backdrop-blur-md">
-                <div className="flex items-center gap-2 border-b border-white/[0.08] bg-white/[0.04] px-4 py-2.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-white/20" aria-hidden="true" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-white/20" aria-hidden="true" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-[hsl(152_72%_56%_/_0.7)]" aria-hidden="true" />
-                  <p className="ml-2 text-[10px] font-bold uppercase tracking-[0.16em] text-white/50">
-                    Exemplo de acompanhamento
-                  </p>
-                  <span className="ml-auto text-[9.5px] font-semibold tracking-[0.12em] text-white/40">
-                    PRÉVIA ILUSTRATIVA
+              <div
+                aria-hidden="true"
+                className="relative overflow-hidden rounded-[26px] bg-[#f7fbf8] text-left text-[#123b2a] shadow-[0_50px_110px_-40px_rgba(0,0,0,0.75)] ring-1 ring-white/25"
+              >
+                <div className="flex items-center gap-3 border-b border-[#e0ede4] bg-white px-5 py-3">
+                  <span className="flex gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#f0b4ac]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#f3d9a4]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#a9dcbc]" />
+                  </span>
+                  <span className="rounded-full bg-[#eef5f0] px-3 py-1 text-[11px] font-semibold text-[#54816a]">
+                    OS PRO · Painel
+                  </span>
+                  <span className="ml-auto text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8fb09d]">
+                    Prévia ilustrativa
                   </span>
                 </div>
-                <div className="space-y-2 p-4">
-                  {previewRows.map((row, index) => (
-                    <div
-                      key={row.label}
-                      className={`rounded-lg px-2.5 py-2 transition-colors duration-700 ${
-                        index === frame ? "bg-white/[0.06]" : "bg-transparent"
-                      }`}
-                    >
-                      <div className="mb-1.5 flex items-center justify-between text-[11px]">
-                        <span className="flex items-center gap-1.5 text-white/65">
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full transition-colors duration-700 ${
-                              index === frame ? "bg-[hsl(152_72%_64%)]" : "bg-white/25"
-                            }`}
-                            aria-hidden="true"
-                          />
-                          {row.label}
-                        </span>
-                        <span className="font-semibold tabular-nums text-white/90">{row.value}</span>
-                      </div>
-                      <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.09]">
-                        <div
-                          className="auth-bar h-full rounded-full bg-gradient-to-r from-[hsl(152_72%_50%)] to-[hsl(174_72%_58%)] transition-[width] duration-1000 ease-out"
-                          style={{ width: row.width }}
-                        />
-                      </div>
+
+                <div className="space-y-3.5 p-5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#54816a]">
+                        Sua empresa
+                      </p>
+                      <p className="font-heading text-[19px] font-extrabold tracking-[-0.02em]">
+                        Visão geral da operação
+                      </p>
                     </div>
-                  ))}
-                  <p
-                    key={frame}
-                    className="auth-activity flex items-center gap-2 px-2.5 pt-1.5 text-[11px] text-white/55"
-                  >
-                    <CheckCircle2
-                      className="h-3.5 w-3.5 shrink-0 text-[hsl(152_72%_68%)]"
-                      aria-hidden="true"
-                    />
-                    {PREVIEW_ACTIVITY[frame]}
-                  </p>
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#166534] px-3 py-2 text-[12px] font-bold text-white">
+                      <Plus className="h-3.5 w-3.5" /> Nova OS
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2.5">
+                    {PREVIEW_STATS.map((stat) => (
+                      <div
+                        key={stat.label}
+                        className="rounded-2xl border border-[#e0ede4] bg-white p-3.5"
+                      >
+                        <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#54816a]">
+                          {stat.label}
+                        </p>
+                        <p className="mt-1.5 font-heading text-[24px] font-extrabold leading-none tracking-[-0.03em]">
+                          {stat.value}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="rounded-2xl border border-[#e0ede4] bg-white p-4">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.13em] text-[#54816a]">
+                      Ordens recentes
+                    </p>
+                    <ul className="mt-1.5 divide-y divide-[#eef5f0]">
+                      {PREVIEW_ORDERS.map((order, index) => (
+                        <li
+                          key={order.code}
+                          className={`-mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-2.5 transition-colors duration-700 ${
+                            index === frame ? "bg-[#eef7f1]" : "bg-transparent"
+                          }`}
+                        >
+                          <span className="min-w-0">
+                            <span className="block font-heading text-[13.5px] font-extrabold">
+                              {order.code}
+                            </span>
+                            <span className="block truncate text-[12px] text-[#54816a]">
+                              {order.detail}
+                            </span>
+                          </span>
+                          <StatusBadge status={order.status} className="shrink-0" />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="rounded-2xl border border-[#e0ede4] bg-white p-4">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.13em] text-[#54816a]">
+                        Faturamento · últimos meses
+                      </p>
+                      <BarChart3 className="h-4 w-4 text-[#22a06b]" />
+                    </div>
+                    <div className="mt-3 flex h-12 items-end gap-2">
+                      {PREVIEW_BARS.map((height, index) => (
+                        <span
+                          key={index}
+                          style={{ height: `${height}%` }}
+                          className={`flex-1 rounded-t-md ${
+                            index === PREVIEW_BARS.length - 1
+                              ? "bg-gradient-to-t from-[#166534] to-[#22a06b]"
+                              : "bg-[#cfe7d8]"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
-          <p className="relative mx-auto mt-12 flex w-full max-w-[42rem] items-center gap-2 text-[11px] text-white/45">
+          <p className="relative mx-auto mt-12 flex w-full max-w-[38rem] items-center gap-2 text-[11px] text-white/45">
             <ShieldCheck className="h-3.5 w-3.5 text-[hsl(152_72%_72%)]" aria-hidden="true" /> Seus
             dados ficam visíveis apenas para a sua equipe
           </p>
