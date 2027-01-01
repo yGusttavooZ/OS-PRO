@@ -1,20 +1,49 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Check, ShieldCheck, Sparkles, Wrench } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRightLeft,
+  CheckCircle2,
+  ClipboardList,
+  FileDown,
+  ShieldCheck,
+  Sparkles,
+  Wallet,
+  Wrench,
+} from "lucide-react";
 import BrandMark from "@/components/BrandMark";
 
 const BENEFITS = [
-  "Ordens de serviço numeradas",
-  "Orçamentos com conversão em OS",
-  "Documentos em PDF com sua marca",
-  "Financeiro com receitas e despesas",
+  { icon: ClipboardList, label: "Ordens de serviço numeradas" },
+  { icon: ArrowRightLeft, label: "Orçamentos com conversão em OS" },
+  { icon: FileDown, label: "Documentos em PDF com sua marca" },
+  { icon: Wallet, label: "Financeiro com receitas e despesas" },
 ];
 
+// Quadros da prévia ilustrativa: os números respiram como um painel em uso,
+// sem prometer dado real (o selo "prévia ilustrativa" continua visível).
+const PREVIEW_FRAMES = [
+  [
+    { label: "Em execução", value: 8, width: "72%" },
+    { label: "Aguardando peça", value: 4, width: "42%" },
+    { label: "Entregues", value: 12, width: "92%" },
+  ],
+  [
+    { label: "Em execução", value: 7, width: "64%" },
+    { label: "Aguardando peça", value: 4, width: "42%" },
+    { label: "Entregues", value: 13, width: "96%" },
+  ],
+  [
+    { label: "Em execução", value: 9, width: "78%" },
+    { label: "Aguardando peça", value: 3, width: "34%" },
+    { label: "Entregues", value: 13, width: "96%" },
+  ],
+];
 
-const PREVIEW_ROWS = [
-  { label: "Em execução", value: 8, width: "72%" },
-  { label: "Aguardando peça", value: 4, width: "42%" },
-  { label: "Entregues", value: 12, width: "92%" },
+const PREVIEW_ACTIVITY = [
+  "OS entregue e PDF gerado com a sua marca",
+  "Orçamento aprovado e convertido em OS",
+  "Receita lançada no financeiro",
 ];
 
 export default function AuthLayout({
@@ -30,19 +59,33 @@ export default function AuthLayout({
   loginMode = false,
   showBackToSite = false,
 }) {
+  const [frame, setFrame] = useState(0);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+    const id = window.setInterval(
+      () => setFrame((current) => (current + 1) % PREVIEW_FRAMES.length),
+      3200,
+    );
+    return () => window.clearInterval(id);
+  }, []);
+
+  const previewRows = PREVIEW_FRAMES[frame];
+
   return (
     <div className="min-h-screen bg-background">
       <div className="grid min-h-screen lg:grid-cols-[1.08fr_1fr]">
         {/* ---------- Painel esquerdo (desktop) ---------- */}
         <aside className="auth-panel relative hidden flex-col justify-between overflow-hidden p-10 text-white lg:flex xl:p-14">
           <div className="auth-grid pointer-events-none absolute inset-0" aria-hidden="true" />
+          <div className="auth-sheen pointer-events-none absolute inset-0" aria-hidden="true" />
           {/* Profundidade: brilhos em camadas + anel decorativo */}
           <div
             className="animate-float pointer-events-none absolute -right-24 top-16 h-[24rem] w-[24rem] rounded-full bg-[hsl(152_72%_46%_/_0.20)] blur-[110px]"
             aria-hidden="true"
           />
           <div
-            className="pointer-events-none absolute -bottom-32 -left-24 h-[22rem] w-[22rem] rounded-full bg-[hsl(174_72%_40%_/_0.16)] blur-[110px]"
+            className="animate-float-reverse pointer-events-none absolute -bottom-32 -left-24 h-[22rem] w-[22rem] rounded-full bg-[hsl(174_72%_40%_/_0.16)] blur-[110px]"
             aria-hidden="true"
           />
           <div
@@ -68,26 +111,34 @@ export default function AuthLayout({
 
           <div className="relative mx-auto w-full max-w-[42rem] animate-rise">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/80 ring-1 ring-white/[0.16] backdrop-blur">
+              <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[hsl(152_72%_72%)] opacity-70" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[hsl(152_72%_72%)]" />
+              </span>
               <Sparkles className="h-3 w-3 text-[hsl(152_72%_72%)]" aria-hidden="true" /> Plataforma
               completa
             </span>
             <h2 className="mt-7 font-heading text-[38px] font-extrabold leading-[1.04] tracking-[-0.035em] xl:text-[48px]">
               {panelTitle}
             </h2>
+            <span
+              className="auth-accent-bar mt-6 block h-1 w-16 rounded-full bg-gradient-to-r from-[hsl(152_72%_56%)] to-[hsl(174_72%_58%)]"
+              aria-hidden="true"
+            />
             <p className="mt-5 max-w-lg text-[14.5px] leading-relaxed text-white/65">
               {panelSubtitle}
             </p>
 
             <ul className="mt-9 grid gap-2.5 sm:grid-cols-2">
-              {BENEFITS.map((item) => (
+              {BENEFITS.map(({ icon: BenefitIcon, label }) => (
                 <li
-                  key={item}
-                  className="flex items-start gap-2.5 rounded-xl bg-white/[0.04] px-3.5 py-3 text-[12.5px] leading-snug text-white/85 ring-1 ring-white/[0.07] backdrop-blur-sm transition-colors duration-300 hover:bg-white/[0.07] hover:ring-white/[0.14]"
+                  key={label}
+                  className="group flex items-center gap-3 rounded-xl bg-white/[0.04] px-3.5 py-3 text-[12.5px] leading-snug text-white/85 ring-1 ring-white/[0.07] backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/[0.08] hover:ring-white/[0.16]"
                 >
-                  <span className="mt-px grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-[hsl(152_68%_50%_/_0.20)] text-[hsl(152_72%_74%)] ring-1 ring-white/10">
-                    <Check className="h-[10px] w-[10px]" strokeWidth={3} aria-hidden="true" />
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[hsl(152_68%_50%_/_0.16)] text-[hsl(152_72%_74%)] ring-1 ring-white/10 transition-transform duration-300 group-hover:scale-110">
+                    <BenefitIcon className="h-4 w-4" aria-hidden="true" />
                   </span>
-                  {item}
+                  {label}
                 </li>
               ))}
             </ul>
@@ -110,21 +161,44 @@ export default function AuthLayout({
                     PRÉVIA ILUSTRATIVA
                   </span>
                 </div>
-                <div className="space-y-3.5 p-4">
-                  {PREVIEW_ROWS.map((row) => (
-                    <div key={row.label}>
+                <div className="space-y-2 p-4">
+                  {previewRows.map((row, index) => (
+                    <div
+                      key={row.label}
+                      className={`rounded-lg px-2.5 py-2 transition-colors duration-700 ${
+                        index === frame ? "bg-white/[0.06]" : "bg-transparent"
+                      }`}
+                    >
                       <div className="mb-1.5 flex items-center justify-between text-[11px]">
-                        <span className="text-white/65">{row.label}</span>
+                        <span className="flex items-center gap-1.5 text-white/65">
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full transition-colors duration-700 ${
+                              index === frame ? "bg-[hsl(152_72%_64%)]" : "bg-white/25"
+                            }`}
+                            aria-hidden="true"
+                          />
+                          {row.label}
+                        </span>
                         <span className="font-semibold tabular-nums text-white/90">{row.value}</span>
                       </div>
                       <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.09]">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-[hsl(152_72%_50%)] to-[hsl(174_72%_58%)]"
+                          className="auth-bar h-full rounded-full bg-gradient-to-r from-[hsl(152_72%_50%)] to-[hsl(174_72%_58%)] transition-[width] duration-1000 ease-out"
                           style={{ width: row.width }}
                         />
                       </div>
                     </div>
                   ))}
+                  <p
+                    key={frame}
+                    className="auth-activity flex items-center gap-2 px-2.5 pt-1.5 text-[11px] text-white/55"
+                  >
+                    <CheckCircle2
+                      className="h-3.5 w-3.5 shrink-0 text-[hsl(152_72%_68%)]"
+                      aria-hidden="true"
+                    />
+                    {PREVIEW_ACTIVITY[frame]}
+                  </p>
                 </div>
               </div>
             </div>
