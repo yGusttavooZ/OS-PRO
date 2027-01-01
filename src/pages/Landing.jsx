@@ -6,6 +6,8 @@ import {
   ClipboardList,
   FileText,
   MonitorSmartphone,
+  PackageCheck,
+  Plus,
   Receipt,
   ShieldCheck,
   Sparkles,
@@ -14,6 +16,7 @@ import {
   Wrench,
 } from "lucide-react";
 import BrandMark from "@/components/BrandMark";
+import StatusBadge from "@/components/StatusBadge";
 
 const PAINS = [
   {
@@ -166,6 +169,158 @@ function TrialButton({ className = "" }) {
   );
 }
 
+const PREVIEW_STATS = [
+  { label: "OS emitidas", value: "18" },
+  { label: "Em execução", value: "4" },
+  { label: "Entregues", value: "11" },
+];
+
+const PREVIEW_ORDERS = [
+  { code: "OS-0042", detail: "Notebook · troca de tela", status: "Aguardando retirada" },
+  { code: "OS-0041", detail: "Celular · troca de bateria", status: "Em execução" },
+  { code: "OS-0040", detail: "Impressora · manutenção", status: "Aguardando aprovação" },
+];
+
+const PREVIEW_BARS = [38, 56, 46, 72, 62, 88];
+
+/**
+ * Prévia ilustrativa do painel, desenhada em JSX (sem imagem externa).
+ * Decorativa: quem usa leitor de tela recebe a descrição em sr-only.
+ */
+function ProductPreview() {
+  return (
+    <div className="relative mx-auto w-full max-w-[520px]">
+      <p className="sr-only">
+        Prévia ilustrativa do painel do OS PRO: cartões com OS emitidas, em execução e
+        entregues, lista de ordens de serviço recentes com status e gráfico de faturamento
+        dos últimos meses.
+      </p>
+
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-8 rounded-[48px] bg-[hsl(152_72%_45%_/_0.22)] blur-[70px]"
+      />
+
+      <div
+        aria-hidden="true"
+        className="relative overflow-hidden rounded-[26px] bg-[#f7fbf8] text-left text-[#123b2a] shadow-[0_50px_110px_-40px_rgba(0,0,0,0.75)] ring-1 ring-white/25"
+      >
+        <div className="flex items-center gap-3 border-b border-[#e0ede4] bg-white px-5 py-3">
+          <span className="flex gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#f0b4ac]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#f3d9a4]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#a9dcbc]" />
+          </span>
+          <span className="rounded-full bg-[#eef5f0] px-3 py-1 text-[11px] font-semibold text-[#54816a]">
+            OS PRO · Painel
+          </span>
+          <span className="ml-auto hidden text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8fb09d] sm:block">
+            Prévia ilustrativa
+          </span>
+        </div>
+
+        <div className="space-y-4 p-5 sm:p-6">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#54816a]">
+                Sua empresa
+              </p>
+              <p className="font-heading text-[19px] font-extrabold tracking-[-0.02em]">
+                Visão geral da operação
+              </p>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#166534] px-3 py-2 text-[12px] font-bold text-white">
+              <Plus className="h-3.5 w-3.5" /> Nova OS
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5">
+            {PREVIEW_STATS.map((stat) => (
+              <div key={stat.label} className="rounded-2xl border border-[#e0ede4] bg-white p-3.5">
+                <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#54816a]">
+                  {stat.label}
+                </p>
+                <p className="mt-1.5 font-heading text-[24px] font-extrabold leading-none tracking-[-0.03em]">
+                  {stat.value}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div className="rounded-2xl border border-[#e0ede4] bg-white p-4">
+            <p className="text-[10px] font-bold uppercase tracking-[0.13em] text-[#54816a]">
+              Ordens recentes
+            </p>
+            <ul className="mt-2 divide-y divide-[#eef5f0]">
+              {PREVIEW_ORDERS.map((order) => (
+                <li key={order.code} className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="min-w-0">
+                    <span className="block font-heading text-[13.5px] font-extrabold">
+                      {order.code}
+                    </span>
+                    <span className="block truncate text-[12px] text-[#54816a]">
+                      {order.detail}
+                    </span>
+                  </span>
+                  <StatusBadge status={order.status} className="shrink-0" />
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="rounded-2xl border border-[#e0ede4] bg-white p-4">
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] font-bold uppercase tracking-[0.13em] text-[#54816a]">
+                Faturamento · últimos meses
+              </p>
+              <BarChart3 className="h-4 w-4 text-[#22a06b]" />
+            </div>
+            <div className="mt-3 flex h-16 items-end gap-2">
+              {PREVIEW_BARS.map((height, index) => (
+                <span
+                  key={index}
+                  style={{ height: `${height}%` }}
+                  className={`flex-1 rounded-t-md ${
+                    index === PREVIEW_BARS.length - 1
+                      ? "bg-gradient-to-t from-[#166534] to-[#22a06b]"
+                      : "bg-[#cfe7d8]"
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div
+        aria-hidden="true"
+        className="animate-float absolute -left-3 bottom-20 hidden items-center gap-2.5 rounded-2xl bg-white/95 px-4 py-3 text-[#123b2a] shadow-[0_24px_50px_-20px_rgba(0,0,0,0.65)] ring-1 ring-white/40 backdrop-blur md:flex lg:-left-12"
+      >
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#e7f4ec] text-[#166534]">
+          <PackageCheck className="h-[18px] w-[18px]" />
+        </span>
+        <span className="leading-tight">
+          <span className="block font-heading text-[13px] font-extrabold">OS-0042</span>
+          <span className="block text-[11.5px] text-[#54816a]">Aguardando retirada</span>
+        </span>
+      </div>
+
+      <div
+        aria-hidden="true"
+        className="animate-float absolute -right-2 top-14 hidden items-center gap-2.5 rounded-2xl bg-white/95 px-4 py-3 text-[#123b2a] shadow-[0_24px_50px_-20px_rgba(0,0,0,0.65)] ring-1 ring-white/40 backdrop-blur [animation-delay:1.6s] md:flex lg:-right-8"
+      >
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#e7f4ec] text-[#166534]">
+          <Receipt className="h-[18px] w-[18px]" />
+        </span>
+        <span className="leading-tight">
+          <span className="block font-heading text-[13px] font-extrabold">Orçamento aprovado</span>
+          <span className="block text-[11.5px] text-[#54816a]">Virou OS com um clique</span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export default function Landing() {
   return (
     <div className="min-h-screen bg-[#f2f7f4] text-[#123b2a]">
@@ -182,7 +337,11 @@ export default function Landing() {
           className="pointer-events-none absolute -right-24 top-16 h-[22rem] w-[22rem] rounded-full bg-[hsl(152_70%_45%_/_0.16)] blur-[110px]"
           aria-hidden="true"
         />
-        <div className="relative mx-auto w-full max-w-6xl px-5 pb-16 pt-6 sm:px-8 lg:pb-24">
+        <div
+          className="pointer-events-none absolute -left-32 bottom-0 h-[18rem] w-[18rem] rounded-full bg-[hsl(174_72%_40%_/_0.14)] blur-[110px]"
+          aria-hidden="true"
+        />
+        <div className="relative mx-auto w-full max-w-6xl px-5 pb-16 pt-6 sm:px-8 lg:pb-20">
           <nav className="flex items-center justify-between gap-4" aria-label="Principal">
             <Brand dark />
             <div className="flex items-center gap-2 sm:gap-3">
@@ -201,19 +360,23 @@ export default function Landing() {
             </div>
           </nav>
 
-          <div id="conteudo" className="mx-auto mt-14 max-w-3xl text-center lg:mt-20">
+          <div
+            id="conteudo"
+            className="mt-12 grid items-center gap-12 text-center lg:mt-16 lg:grid-cols-[1.02fr_0.98fr] lg:gap-10 lg:text-left xl:gap-14"
+          >
+            <div className="mx-auto max-w-3xl lg:mx-0">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/80 ring-1 ring-white/[0.14]">
               <Sparkles className="h-3 w-3" aria-hidden="true" /> Para assistências técnicas
             </span>
-            <h1 className="mt-6 font-heading text-[36px] font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-[48px] lg:text-[56px]">
+            <h1 className="mt-6 font-heading text-[36px] font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-[46px] lg:text-[50px]">
               Sua assistência organizada, da entrada do aparelho à entrega
             </h1>
-            <p className="mx-auto mt-5 max-w-2xl text-[16px] leading-relaxed text-white/70 sm:text-[18px]">
+            <p className="mx-auto mt-5 max-w-2xl text-[16px] leading-relaxed text-white/70 sm:text-[18px] lg:mx-0">
               Ordens de serviço numeradas, orçamentos que viram OS, PDF com a sua marca e o
               financeiro sob controle — sem papel, sem planilha e sem perder o combinado com o
               cliente.
             </p>
-            <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row lg:justify-start">
               <TrialButton className="w-full sm:w-auto" />
               <Link
                 to="#planos"
@@ -222,7 +385,7 @@ export default function Landing() {
                 Ver planos
               </Link>
             </div>
-            <p className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-[13px] text-white/60">
+            <p className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-[13px] text-white/60 lg:justify-start">
               <span className="inline-flex items-center gap-1.5">
                 <Check className="h-4 w-4 text-emerald-300" aria-hidden="true" /> 14 dias grátis
               </span>
@@ -233,6 +396,9 @@ export default function Landing() {
                 <ShieldCheck className="h-4 w-4 text-emerald-300" aria-hidden="true" /> Dados isolados por empresa
               </span>
             </p>
+            </div>
+
+            <ProductPreview />
           </div>
         </div>
       </header>
