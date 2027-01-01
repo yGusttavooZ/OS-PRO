@@ -1,5 +1,6 @@
 import React from "react";
-import { Check, ShieldCheck, Sparkles } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowLeft, Check, ShieldCheck, Sparkles } from "lucide-react";
 import BrandMark from "@/components/BrandMark";
 
 const BENEFITS = [
@@ -32,6 +33,7 @@ export default function AuthLayout({
   compact = false,
   cardTitle,
   loginMode = false,
+  showBackToSite = false,
 }) {
   return (
     <div className="min-h-screen bg-background">
@@ -116,6 +118,16 @@ export default function AuthLayout({
             <div className="absolute -top-28 right-0 h-80 w-80 rounded-full bg-primary/[0.08] blur-[110px]" />
             <div className="absolute -bottom-24 left-0 h-72 w-72 rounded-full bg-chart-3/[0.09] blur-[110px]" />
           </div>
+
+          {showBackToSite && (
+            <Link
+              to="/"
+              className="absolute left-5 top-5 z-10 inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium text-muted-foreground transition-colors hover:bg-white/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:left-8"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Voltar ao site
+            </Link>
+          )}
 
           <div className={`relative w-full ${loginMode ? "max-w-[470px]" : "max-w-[430px]"} animate-rise ${compact ? "max-lg:py-2" : ""}`}>
             <div className={`${compact ? "mb-5" : "mb-8"} flex items-center justify-center gap-3 lg:hidden`}>

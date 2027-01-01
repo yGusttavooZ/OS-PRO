@@ -10,7 +10,7 @@
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc -p ./jsconfig.json",
     "preview": "vite preview",
-    "test": "node --test tests/accountAccess.test.mjs",
+    "test": "node --test tests/accountAccess.test.mjs tests/authErrors.test.mjs",
     "test:rules": "firebase emulators:exec --only firestore --project demo-os-pro \"node --test tests/firestore.rules.test.mjs\""
   },
   "dependencies": {
