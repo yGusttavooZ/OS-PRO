@@ -267,46 +267,11 @@
   animation: auth-sheen 11s ease-in-out infinite;
 }
 
-/* Barra de destaque sob o título do painel */
-@keyframes auth-accent {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
-.auth-accent-bar {
-  transform-origin: left;
-  animation: auth-accent 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.25s both;
-}
-
-/* Brilho correndo nas barras da prévia */
-@keyframes auth-bar-shine {
-  from { background-position: 130% 0; }
-  to { background-position: -30% 0; }
-}
-.auth-bar {
-  background-image:
-    linear-gradient(100deg, transparent 30%, hsl(0 0% 100% / 0.35) 50%, transparent 70%),
-    linear-gradient(90deg, hsl(152 72% 50%), hsl(174 72% 58%));
-  background-size: 220% 100%, 100% 100%;
-  animation: auth-bar-shine 3.2s ease-in-out infinite;
-}
-
-/* Linha de atividade da prévia entrando a cada troca de quadro */
-@keyframes auth-activity {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.auth-activity {
-  animation: auth-activity 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .animate-float,
   .animate-float-reverse,
   .animate-rise,
-  .auth-sheen,
-  .auth-accent-bar,
-  .auth-bar,
-  .auth-activity {
+  .auth-sheen {
     animation: none;
   }
 }
